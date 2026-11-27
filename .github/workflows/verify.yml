@@ -23,6 +23,7 @@ jobs:
         with:
           version: v3.14.1
       - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun install --cwd tools/contracts --frozen-lockfile --ignore-scripts
       - run: npm ci --prefix tools/compat --ignore-scripts
       - run: bun run release:check && bun test tools/release/version.test.ts
       - run: bun run check:types && bun run check:compat && bun run check:ui && bun run test:ui && bun run check:generated && bun run check:contracts

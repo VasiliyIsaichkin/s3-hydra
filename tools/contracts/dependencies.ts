@@ -183,14 +183,14 @@ mkdirSync('docs/licenses', { recursive: true });
 
 const licenseText = [
 	`Лицензии и уведомления зависимостей Cargo.lock и локального npm tooling. Собрано ${new Date().toISOString().slice(0, 10)}.`,
-	'Это тексты upstream; собственный код s3-hydra имеет MIT OR Apache-2.0.',
+	'Это тексты upstream. Собственный код s3-hydra имеет лицензию MIT.',
 	...[...notices].map(([hash, notice]) => `\nSHA-256 исходного текста: ${hash}\n${[...notice.packages].sort().join('\n')}\n\n${notice.text}`),
 ]
 	.join('\n')
 	.replace(/[\t ]+$/gm, '')
 	.replaceAll('\r\n', '\n');
 
-await Bun.write('docs/licenses/THIRD-PARTY-NOTICES.txt', licenseText + '\n');
+await Bun.write('docs/licenses/THIRD-PARTY-NOTICES.txt', licenseText.trimEnd() + '\n');
 
 const results: { packages: string[]; response?: unknown; limitation?: string }[] = [];
 

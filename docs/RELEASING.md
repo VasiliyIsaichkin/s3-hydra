@@ -28,3 +28,11 @@ artifacts. The GitHub release records both OCI digests and the Git revision. Ver
 anonymous pulls of both artifacts with an empty registry login before using the
 version in GitOps. Keep published Git tags and package versions immutable.
 Use a subsequent patch for any change.
+
+For a fresh checkout, install the separate contract-generator lockfile before
+running the generated-client checks:
+
+```sh
+bun install --cwd tools/contracts --frozen-lockfile --ignore-scripts
+bun run check:generated
+```
