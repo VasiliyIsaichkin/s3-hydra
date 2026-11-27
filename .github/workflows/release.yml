@@ -136,6 +136,7 @@ jobs:
       - name: Record release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           cd "$RUNNER_TEMP/candidate"
           archive="s3-hydra-$VERSION.tgz"
