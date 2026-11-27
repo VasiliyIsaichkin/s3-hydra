@@ -1,0 +1,16 @@
+{
+	"name": "@s3-hydra/formatter",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@prettier/plugin-pug": "3.6.0",
+		"@vue/compiler-sfc": "3.5.44",
+		"prettier": "3.9.10",
+		"typescript": "6.0.3"
+	},
+	"license": "MIT OR Apache-2.0"
+}

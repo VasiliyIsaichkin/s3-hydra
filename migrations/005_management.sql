@@ -1,0 +1,17 @@
+ALTER TABLE ui_user ADD COLUMN display_name text NOT NULL DEFAULT '', ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(), ADD COLUMN public_revision uuid NOT NULL DEFAULT gen_random_uuid();
+UPDATE ui_user SET display_name=normalized_login WHERE display_name='';
+ALTER TABLE ui_session ADD COLUMN issued_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE s3_principal ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(), ADD COLUMN public_revision uuid NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE key_material ADD COLUMN label text NOT NULL DEFAULT '', ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(), ADD COLUMN public_revision uuid NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE backend_credential ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(), ADD COLUMN public_revision uuid NOT NULL DEFAULT gen_random_uuid(), ADD COLUMN apply_state text NOT NULL DEFAULT 'applied', ADD COLUMN applied_generation bigint NOT NULL DEFAULT 0, ADD COLUMN deleted boolean NOT NULL DEFAULT false;
+ALTER TABLE encrypted_secret ADD COLUMN generation bigint NOT NULL DEFAULT 0;
+ALTER TABLE management_idempotency ADD COLUMN digest_key_id uuid, ADD COLUMN response jsonb, ADD COLUMN response_status integer;
+CREATE TABLE auth_settings(singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton), client_auth_mode text NOT NULL CHECK(client_auth_mode IN ('own_only','provider_only','both')), public_revision uuid NOT NULL DEFAULT gen_random_uuid());
+INSERT INTO auth_settings(client_auth_mode) VALUES('own_only');
+CREATE TABLE login_attempt(id uuid PRIMARY KEY, login_hash bytea NOT NULL, ip_hash bytea NOT NULL, attempted_at timestamptz NOT NULL DEFAULT clock_timestamp(), failed boolean NOT NULL DEFAULT true);
+CREATE INDEX login_attempt_login ON login_attempt(login_hash,attempted_at);
+CREATE INDEX login_attempt_ip ON login_attempt(ip_hash,attempted_at);
+CREATE TABLE management_collection(name text PRIMARY KEY, revision uuid NOT NULL DEFAULT gen_random_uuid());
+INSERT INTO management_collection(name) VALUES('users'),('principals'),('keys'),('credentials');
+CREATE TABLE credential_apply(id uuid PRIMARY KEY, credential_id uuid NOT NULL REFERENCES backend_credential(profile_id), state text NOT NULL DEFAULT 'pending', created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE audit_event ADD COLUMN reason text;

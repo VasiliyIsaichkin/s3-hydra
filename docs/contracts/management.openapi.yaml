@@ -1,0 +1,3837 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Управление s3-hydra
+  version: 1.0.0
+  summary: Декларативный контракт управления v1 от 27.10.2026
+  description: |
+    Один admin origin обслуживает статический Vue UI и /api/v1 через Rust/Axum.
+    Это управление одной организацией, а не S3 gateway API. Реализации сервера,
+    развёртывания и проверки реальных источников этот документ не подтверждает.
+    Авторизация серверная: x-roles задаёт допустимые UI-роли каждой операции.
+    Неизвестные поля запросов отклоняются. Ответы и ошибки не содержат raw
+    provider payload, plaintext credentials, password hash или session token.
+    Все authenticated JSON-ответы и чувствительные ответы имеют Cache-Control:
+    no-store. Revision непрозрачна; If-Match передаёт ровно один сильный ETag.
+    Все mutation требуют Idempotency-Key, кроме login/logout. Все session
+    mutations проверяют Origin и X-CSRF-Token; login проверяет Origin до входа.
+    uint64, размеры, счётчики и последовательности представлены decimal strings.
+    Инженерный management.maxRequestBodyBytes=262144 ограничивает только admin
+    body, не S3 upload. До долговечного принятия mutation сервер также проверяет,
+    что каждый полученный encoded control event не превышает 262144 байта;
+    encoded peer batch ограничен 1048576 байтами. Превышение body либо event
+    даёт 413 RequestTooLarge без принятия непередаваемой конфигурации. Это не SLO.
+servers:
+  - url: /api/v1
+    description: Тот же origin, что и панель управления; HTTPS обязателен
+security:
+  - sessionCookie: []
+tags:
+  - {name: Auth, description: Локальные UI-пользователи и собственная сессия}
+  - {name: State, description: Безопасные состояния и постраничный снимок}
+  - {name: Sites, description: Стабильные площадки и ручное возвращение}
+  - {name: Buckets, description: Логические бакеты и общие native-политики}
+  - {name: Sources, description: Подключение существующих физических бакетов}
+  - {name: Principals, description: Клиентские S3-принципалы и права}
+  - {name: Keys, description: Собственные клиентские S3-ключи}
+  - {name: Credentials, description: Импортированные профили backend и клиентские aliases}
+  - {name: Users, description: Локальные операторы UI}
+  - {name: Events, description: Один безопасный SSE feed на вкладку}
+  - {name: Uploads, description: Явная передача владельца multipart между площадками}
+  - {name: Recovery, description: Снимки metadata и безопасная компактизация журнала}
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Войти по локальным login/password
+      description: |
+        Проверка точного Origin обязательна и до существования сессии. Ошибка
+        входа не различает неизвестный login и неверный password. Успех создаёт
+        новую сессию; её токен есть только в HttpOnly cookie. Пароль и тело
+        запроса не сохраняются в idempotency/audit/logs. Rate limit обязателен.
+      security: []
+      x-roles: [anonymous]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoginRequest'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Собственная сессия и CSRF-токен
+          headers:
+            Set-Cookie: {$ref: '#/components/headers/SessionCookie'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Error'}
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Завершить собственную сессию
+      description: Разрешено обеим ролям как действие аутентификации; отзывает cookie и SSE feed сессии.
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '204':
+          description: Сессия отозвана, cookie удалена с теми же Path/Secure/HttpOnly/SameSite
+          headers:
+            Set-Cookie: {$ref: '#/components/headers/ExpiredSessionCookie'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        default: {$ref: '#/components/responses/Error'}
+  /auth/session:
+    get:
+      tags: [Auth]
+      operationId: getSession
+      summary: Получить собственную сессию и CSRF-токен
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Сведения только о собственной сессии; токена cookie в JSON нет
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Error'}
+  /auth/password:
+    post:
+      tags: [Auth]
+      operationId: changeOwnPassword
+      summary: Сменить собственный локальный пароль
+      description: If-Match относится к revision собственного пользователя из auth/session. Все его сессии отзываются.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangeOwnPassword'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '204': {$ref: '#/components/responses/NoContent'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /overview/attention:
+    get:
+      tags: [State]
+      operationId: getOverviewAttention
+      summary: Получить локальный список состояний, требующих внимания
+      description: |
+        Читает только локальные служебные данные. Сначала идут состояния,
+        требующие действия, затем деградация. hasMore означает, что в список
+        из 24 элементов вошли только наиболее приоритетные результаты.
+        Состояние источника учитывает актуальные поколения настроек и учётных данных.
+        Сбои завершившихся операций показываются в течение 24 часов. Для диагностики
+        и применения настроек источника учитывается последняя повторяемая операция.
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Безопасные ссылки на источники, площадки и операции
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OverviewAttention'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Error'}
+  /snapshot:
+    get:
+      tags: [State]
+      operationId: getSnapshot
+      summary: Получить безопасный снимок управления и начальный SSE cursor
+      description: |
+        Возвращает согласованную локальную границу и первую страницу каждой
+        коллекции. Продолжения читаются по соответствующему GET collection
+        с его nextCursor и collectionRevision. Коллекции никогда молча не
+        обрезаются. Здесь нет каталога объектов, всей очереди, сессий, CSRF,
+        keys, credentials, users или audit. Cursor связывается с площадкой,
+        feed epoch и поколением прав. Межплощадочный глобальный snapshot не обещан.
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: Начальное безопасное состояние и cursor
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Snapshot'}
+        default: {$ref: '#/components/responses/Error'}
+  /status:
+    get:
+      tags: [State]
+      operationId: getStatus
+      summary: Получить безопасное здоровье, автономность и агрегаты
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Состояние площадки; readiness не означает полную репликацию
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Status'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites:
+    get:
+      tags: [Sites]
+      operationId: listSites
+      summary: Перечислить стабильные площадки
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Страница площадок
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SitePage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Sites]
+      operationId: createSite
+      summary: Зарегистрировать стабильный ID площадки
+      description: Создаёт запись управления; не создаёт Kubernetes/PG, mTLS credentials или сетевые ресурсы.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteCreate'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '201':
+          description: Площадка зарегистрирована
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Site'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Sites]
+      operationId: getSite
+      summary: Получить площадку
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Стабильная площадка, а не экземпляр или физический bucket
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Site'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Sites]
+      operationId: updateSite
+      summary: Изменить имя площадки
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SitePatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Новое локально принятое имя
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Site'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{id}/primary:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Sites]
+      operationId: assignPrimarySite
+      summary: Назначить площадку primary
+      description: |
+        If-Match относится к выбранной площадке. Назначение — отдельная команда
+        с порядком управления; поздняя команда выигрывает после обмена. Под
+        partition видимая primary может различаться. Clock skew даёт предупреждение,
+        не блокировку. Команда не обрывает начатую запись и не назначает primary Pod/S3.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonRequest'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /uploads/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Uploads]
+      operationId: getMultipartOwnership
+      summary: Получить безопасное состояние multipart и его владельца
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Logical upload, owner epoch и причина ожидания; без native IDs и credentials
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MultipartOwnership'}
+        default: {$ref: '#/components/responses/Error'}
+  /uploads/{id}/handoff:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Uploads]
+      operationId: handoffMultipartOwnership
+      summary: Передать загрузку другой площадке после остановки dispatch старого epoch
+      description: |
+        Команду принимает текущий владелец открытой загрузки. Ready/TTL не дают
+        takeover неизвестного запроса. После terminal drain target проверяет
+        accepted manifest и native anchor, затем увеличивает owner epoch.
+        При unknown или недоступном anchor операция остаётся в ожидании.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MultipartHandoffRequest'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /recovery/s3:
+    get:
+      tags: [Recovery]
+      operationId: getS3ReconstructionStatus
+      summary: Состояние явного восстановления новой установки из S3
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Инертность сохраняется в PG; management-ready отдельно от S3-ready
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/S3ReconstructionStatus'}
+        default: {$ref: '#/components/responses/Error'}
+  /recovery/s3/previews:
+    post:
+      tags: [Recovery]
+      operationId: createS3RecoveryPreview
+      summary: Запустить полный read-only preview всех настроенных бакетов
+      description: |
+        Только явный recover-s3 в новой установке. If-Match относится к /recovery/s3.
+        LIST/HEAD/GET идут фоном с ограниченными страницами и pacing; объекты,
+        настройки и чужие MPU не меняются. Preview не импортирует каталог.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/S3RecoveryPreviewRequest'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /recovery/s3/previews/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Recovery]
+      operationId: getS3RecoveryPreview
+      summary: Безопасный статус preview без тел и credentials
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Счётчики ограничены1000; countsLowerBound исключает ложный точный процент
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/S3RecoveryPreview'}
+        default: {$ref: '#/components/responses/Error'}
+  /recovery/s3/previews/{id}/conflicts:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Recovery]
+      operationId: listS3RecoveryConflicts
+      summary: Кандидаты ручного выбора и возможной потери неверсионируемых bytes
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Keyset pagination привязана к revision preview
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/S3RecoveryConflictPage'}
+        default: {$ref: '#/components/responses/Error'}
+  /recovery/s3/previews/{id}/resolutions:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Recovery]
+      operationId: resolveS3RecoveryConflict
+      summary: Выбрать существующего кандидата точного Key
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/S3RecoveryResolution'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Новый статус preview; решение и аудит зафиксированы атомарно
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/S3RecoveryPreview'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /recovery/s3/previews/{id}/apply:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Recovery]
+      operationId: applyS3RecoveryPreview
+      summary: Повторно проверить кандидатов и опубликовать новый каталог
+      description: |
+        If-Match и previewRevision фиксируют просмотренное решение. Неразрешённые
+        конфликты и неподтверждённая потеря unversioned bytes блокируют apply.
+        До финальной PG транзакции S3 ingress и native workers остаются инертными.
+        Старая logical history/аккаунты/ключи из S3 не восстанавливаются.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/S3RecoveryApply'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /snapshots:
+    get:
+      tags: [Recovery]
+      operationId: listRecoverySnapshots
+      summary: Перечислить безопасные статусы снимков
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Страница metadata без chunks, grants и credentials
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoverySnapshotPage'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Recovery]
+      operationId: createRecoverySnapshot
+      summary: Поставить создание снимка локальной площадки в долговечную очередь
+      description: |
+        Получатель должен быть другой зарегистрированной активной площадкой.
+        Команда создаёт новый immutable request, не редактирует существующий
+        snapshot; повтор определяется Idempotency-Key. Generation проверяется
+        в исходной транзакции. WAN и S3 обход не выполняются в HTTP-транзакции.
+        Grant и содержимое снимка доступны только внутреннему mTLS протоколу.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecoverySnapshotCreate'}
+      responses:
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        default: {$ref: '#/components/responses/Error'}
+  /snapshots/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Recovery]
+      operationId: getRecoverySnapshot
+      summary: Прочитать безопасный статус снимка
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Public revision меняется при изменении публичного статуса
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoverySnapshot'}
+        default: {$ref: '#/components/responses/Error'}
+  /recovery/compaction:
+    get:
+      tags: [Recovery]
+      operationId: getRecoveryCompaction
+      summary: Показать безопасные агрегаты хранения журнала
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Ограниченные счётчики и minimum safe replay retention
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecoveryCompaction'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Recovery]
+      operationId: runRecoveryCompaction
+      summary: Поставить безопасную компактизацию в очередь
+      description: |
+        Новая команда с Idempotency-Key. Worker повторно проверяет возраст,
+        snapshot coverage, applied ACK и pins. Запрос не разрешает удалять
+        pending операции или историю объектов по возрасту. Blocked/pinned
+        показывается отдельно от succeeded. Это не VACUUM FULL.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecoveryCompactionRequest'}
+      responses:
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{id}/replacement:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Recovery]
+      operationId: replaceDiscardedPeerDatabase
+      summary: Исключить потерянную identity и зарегистрировать новую площадку
+      description: |
+        Старый site ID никогда не используется новой PG. Primary меняется отдельной
+        командой. Требуется подтверждение внешнего исключения старого процесса и
+        его доступа к S3; peer retirement не является физическим fencing.
+        Membership/сертификат и runtime roster новой площадки доставляются отдельно.
+        Старые delivery obligations сохраняются до проверенного replacement checkpoint.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteReplacementRequest'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{id}/rejoin:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Sites]
+      operationId: getRejoinOptions
+      summary: Показать доступность journal и snapshot со сверкой S3
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Варианты, причины и текущая revision площадки
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RejoinOptions'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Sites]
+      operationId: chooseRejoin
+      summary: Выбрать безопасный способ межплощадочного возвращения
+      description: |
+        If-Match и siteRevision должны совпадать с актуальной площадкой. Повторно
+        проверяется доступность варианта. 14d или проблема журнала блокирует
+        auto merge, но не локальную работу. Snapshot+S3 не отбрасывает локальные
+        pending операции. Причина решения сохраняется в безопасном аудите.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RejoinRequest'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /buckets:
+    get:
+      tags: [Buckets]
+      operationId: listBuckets
+      summary: Перечислить логические бакеты
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Страница логических бакетов
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BucketPage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Buckets]
+      operationId: createBucket
+      summary: Создать логическую конфигурацию с явной политикой конфликтов
+      description: Не вызывает physical CreateBucket. До активации источника данные не готовы.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BucketCreate'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '201':
+          description: Логическая конфигурация создана
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Bucket'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Error'}
+  /buckets/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Buckets]
+      operationId: getBucket
+      summary: Получить логический бакет
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Конфигурация, readiness и общие возможности
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Bucket'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Buckets]
+      operationId: updateBucket
+      summary: Изменить отображаемое имя логического бакета
+      description: S3-имя неизменно; политики меняются отдельным endpoint.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BucketPatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Отображаемое имя обновлено
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Bucket'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Buckets]
+      operationId: deleteBucketConfiguration
+      summary: Удалить только логическую конфигурацию
+      description: |
+        Физические buckets/objects/versions не удаляются. При незавершённых
+        операциях, MPU или обязательствах репликации — 409 ResourceBusy.
+        Сохранение необходимых журнала/tombstones не обходится удалением конфигурации.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '204': {$ref: '#/components/responses/NoContent'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /buckets/{id}/policy:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Buckets]
+      operationId: getBucketPolicy
+      summary: Получить desired/applied политику
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Раздельные целевое и фактическое состояния
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BucketPolicy'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Buckets]
+      operationId: updateBucketPolicy
+      summary: Изменить общую поддержанную native-политику
+      description: |
+        If-Match относится к policy revision. Нет implicit downgrade/emulation
+        или vendor branches. Проверяются все bindings, frontend, used capabilities
+        и история под актуальной revision; unknown/forbidden критической функции
+        не разрешают применение. Положительный GET не доказывает PUT/conditions.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BucketPolicyPatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/SourceCapabilityConflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /buckets/{id}/sources:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Buckets, Sources]
+      operationId: listBucketSources
+      summary: Перечислить bindings физических источников
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Страница bindings; ETag содержит bucket revision для добавления
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BindingPage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Buckets, Sources]
+      operationId: attachSource
+      summary: Создать candidate binding и проверить совместимость
+      description: |
+        If-Match обязателен и относится к родительскому bucket. observeExternal
+        default true, readPriority не меняет проверку актуальности. До активации
+        выполняются пробы/admission, затем сверка существующих данных. Несовместимые
+        used features дают 409 SourceCapabilityConflict с missing list. Поздно
+        выявленная проблема отражается blocked/partial Operation, без активации.
+        При явном inert S3-only recovery пустой каталог без probe history допускает
+        настройку initializing binding до basic probe. Capability evidence не
+        создаётся; native mutations и S3 ingress закрыты до проверенного apply.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BindingCreate'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/SourceCapabilityConflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /buckets/{id}/sources/{sourceId}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {$ref: '#/components/parameters/SourceId'}
+    get:
+      tags: [Buckets, Sources]
+      operationId: getSourceBinding
+      summary: Безопасная конфигурация и статус наблюдения binding
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Binding с независимым revision и безопасным статусом
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SourceBinding'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Buckets, Sources]
+      operationId: updateSourceBinding
+      summary: Изменить режим, расписание или последовательный порядок чтения
+      description: If-Match относится к binding revision; admission под текущей bucket revision повторяется атомарно.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BindingPatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Настройки сохранены; статус обхода меняется асинхронно
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SourceBinding'}
+        '409': {$ref: '#/components/responses/SourceCapabilityConflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Buckets, Sources]
+      operationId: detachSource
+      summary: Отсоединить источник без удаления физических данных
+      description: If-Match относится к binding revision. Незавершённые обязательства/последняя нужная копия дают 409 ResourceBusy.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /buckets/{id}/sources/{sourceId}/reconcile:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+      - {$ref: '#/components/parameters/SourceId'}
+    post:
+      tags: [Buckets, Sources]
+      operationId: reconcileSourceBinding
+      summary: Запланировать сверку в текущем режиме наблюдения
+      description: Не меняет режим или baseline. Работает в общих site/source budgets; повтор не создаёт второй обход.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '202': {$ref: '#/components/responses/Accepted'}
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /sources:
+    get:
+      tags: [Sources]
+      operationId: listSources
+      summary: Перечислить безопасную конфигурацию физических источников
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Нет credential ID, ключей и provider profiles
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SourcePage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Sources]
+      operationId: createSource
+      summary: Подключить существующий физический bucket и запустить пробы
+      description: |
+        credentialId — только writeOnly ссылка на предварительно импортированный
+        профиль. Пробы используют лишь свои временные объекты и очищают все
+        версии/delete markers/MPU. Не меняют user data, versioning/Object Lock,
+        lifecycle/CORS и другие пользовательские настройки. Нет physical CreateBucket.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SourceCreate'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Error'}
+  /sources/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Sources]
+      operationId: getSource
+      summary: Получить безопасный физический источник
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Только endpoint/bucket/region/addressing, здоровье и ревизии
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Source'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Sources]
+      operationId: updateSource
+      summary: Изменить подключение и повторно проверить admission
+      description: |
+        Endpoint и bucketName образуют physical identity источника. Изменение
+        любого из них in-place запрещено, если Source bound, имеет version
+        mappings, незавершённую probe cleanup, MPU или repair obligations:
+        409 ResourceBusy до принятия desired-конфигурации. Безопасное message
+        объясняет следующий путь: создать новый Source, добавить binding и
+        явно detach старый после завершения его обязательств. Старые native
+        VersionId нельзя перенаправлять на другой physical bucket. Изменить
+        endpoint/bucketName можно только у unbound clean descriptor.
+        Region/addressingStyle/credential generation могут изменяться с
+        revalidation того же physical identity; они не перемещают данные или
+        mappings. Изменение подключения инвалидирует evidence и проходит пробы.
+        Активная конфигурация сохраняется отдельно от desired до успешной
+        проверки. Недоступность не расширяет bucket capabilities.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SourcePatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/SourceCapabilityConflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /sources/{id}/capabilities:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Sources]
+      operationId: getSourceCapabilities
+      summary: Получить capabilities с отдельными свидетельствами по операциям
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Сеть/403 и unsupported разделены; секретов и raw provider response нет
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SourceCapabilities'}
+        default: {$ref: '#/components/responses/Error'}
+  /sources/{id}/diagnostics:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Sources]
+      operationId: rerunSourceDiagnostics
+      summary: Повторить безопасные функциональные пробы
+      description: |
+        If-Match относится к source. Неочищаемые/необратимые тесты пропускаются
+        как unknown; очистка собственных временных объектов отслеживается до
+        завершения. Retention/Governance не обходятся. Пробы здесь — будущая
+        функция продукта, не разрешение выполнять их в документальной стадии.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '202': {$ref: '#/components/responses/Accepted'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /principals:
+    get:
+      tags: [Principals]
+      operationId: listPrincipals
+      summary: Перечислить клиентских S3-принципалов
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: S3-права; это отдельные сущности от операторов UI
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrincipalPage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Principals]
+      operationId: createPrincipal
+      summary: Создать клиентского S3-принципала с bucket grants
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrincipalCreate'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '201':
+          description: Принципал создан
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Principal'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Error'}
+  /principals/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Principals]
+      operationId: getPrincipal
+      summary: Получить клиентского S3-принципала
+      x-roles: [full_access]
+      responses:
+        '200':
+          description: Метаданные и grants
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Principal'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Principals]
+      operationId: updatePrincipal
+      summary: Изменить S3-права или состояние принципала
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrincipalPatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Локальные права обновлены; удалённая автономная площадка узнает их после обмена
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Principal'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Principals]
+      operationId: deletePrincipal
+      summary: Отключить принципал и его S3-доступ
+      description: Tombstone сохраняет аудит и идентичность; own keys и provider aliases больше не авторизуются локально.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '204': {$ref: '#/components/responses/NoContent'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /keys:
+    get:
+      tags: [Keys]
+      operationId: listKeys
+      summary: Перечислить метаданные собственных S3-ключей
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Метаданные без Secret Key
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KeyPage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Keys]
+      operationId: createKey
+      summary: Выпустить собственный S3-ключ
+      description: |
+        Это ключ s3-hydra, не выпуск cloud IAM credentials. Secret Key возвращается
+        отдельным чувствительным DTO при создании; далее — только explicit reveal.
+        AccessKeyId уникален среди own keys и импортированных provider profiles.
+        Идемпотентный replay возвращает 200 с тем же Key ID без sensitive DTO;
+        secret не хранится в кэше результата и не выдаётся повторно этим route.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KeyCreate'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Идемпотентный replay; тот же Key ID и только metadata, для секрета нужен explicit reveal
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+            ETag: {$ref: '#/components/headers/ETag'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Key'}
+        '201':
+          description: Ключ и чувствительная однократная выдача секрета
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+            ETag: {$ref: '#/components/headers/ETag'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KeyCreated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Error'}
+  /keys/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Keys]
+      operationId: getKey
+      summary: Получить метаданные собственного ключа
+      x-roles: [full_access]
+      responses:
+        '200':
+          description: Секрета нет
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Key'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Keys]
+      operationId: updateKey
+      summary: Изменить имя, bucket grants или срок собственного S3-ключа
+      description: |
+        Переключение выбранного bucket grant между simple и advanced не требует
+        смены клиентской ключевой пары. Переданный grants полностью заменяет
+        список; пропущенные поля сохраняются. Эффективные права — пересечение
+        key grants и grants enabled Principal. AccessKeyId, Secret Key,
+        principalId и состояние revoke через PATCH не меняются; неизвестные
+        поля запроса дают 400. expiresAt=null снимает срок, наступивший срок
+        запрещает клиентскую аутентификацию даже при state=active. PATCH не
+        восстанавливает отозванный ключ. Аудит key_update и full-only SSE
+        invalidation не содержат ключевого материала.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KeyPatch'}
+      responses:
+        '200':
+          description: Безопасные metadata ключа с новой revision; секрета нет
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Key'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Keys]
+      operationId: revokeKey
+      summary: Отозвать собственный S3-ключ
+      description: Сохраняет безопасную запись аудита и tombstone; не обещает мгновенный отзыв на изолированной площадке.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '204': {$ref: '#/components/responses/NoContent'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /keys/{id}/reveal:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Keys]
+      operationId: revealKey
+      summary: Явно получить сохранённый Secret Key
+      description: Сервер повторно проверяет full_access, актуальную ревизию и срок действия ключа. Аудит фиксирует факт раскрытия и отметку об обосновании запроса.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonRequest'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Чувствительный ответ только явного reveal
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KeySecret'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /credentials:
+    get:
+      tags: [Credentials]
+      operationId: listCredentials
+      summary: Перечислить метаданные импортированных provider profiles
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Только метаданные, без key pair и ciphertext
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CredentialPage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Credentials]
+      operationId: importCredential
+      summary: Импортировать существующий AccessKey/SecretKey профиль
+      description: |
+        Нет cloud IAM API/выпуска провайдерских ключей. Ciphertext хранится в PG;
+        мастер-ключ поступает injector, приложение не вызывает Vault API/SDK.
+        clientPrincipalId — отдельное явное разрешение использовать профиль
+        клиентом S3 с grants этого принципала; backend usage его не подразумевает.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CredentialCreate'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '201':
+          description: Профиль импортирован, секрет не отражается в ответе
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Credential'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Error'}
+  /credentials/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Credentials]
+      operationId: getCredential
+      summary: Получить метаданные импортированного профиля
+      x-roles: [full_access]
+      responses:
+        '200':
+          description: Key pair/ciphertext отсутствуют
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Credential'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Credentials]
+      operationId: updateCredential
+      summary: Изменить профиль, явно заменить пару или клиентский alias
+      description: |
+        Замена пары — её ротация с If-Match и повторными пробами всех затронутых
+        источников. Desired отличается от applied до успешной проверки. Смена
+        AccessKeyId проверяет уникальность обеих namespaces. Старые evidence
+        не переносятся на новое поколение credentials.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CredentialPatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '202': {$ref: '#/components/responses/Accepted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Credentials]
+      operationId: deleteCredential
+      summary: Удалить неиспользуемый профиль
+      description: Используемый источником/операцией профиль даёт 409 ResourceBusy; это не отзыв cloud IAM key.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      responses:
+        '204': {$ref: '#/components/responses/NoContent'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /credentials/{id}/reveal:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Credentials]
+      operationId: revealCredential
+      summary: Явно раскрыть сохранённую импортированную пару
+      description: Сервер проверяет актуальную ревизию и статус материала. Аудит фиксирует факт раскрытия и отметку об обосновании запроса.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonRequest'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Только explicit full access reveal с аудитом без значения
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CredentialSecret'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: Перечислить операторов UI
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Стабильные UUID пользователей без password/hash/сессий
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserPage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Создать локального оператора UI
+      description: Пароль только writeOnly, хранится как hash. UUID пользователя отделён от local credentials.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserCreate'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '201':
+          description: Оператор создан
+          headers:
+            Location: {$ref: '#/components/headers/Location'}
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        default: {$ref: '#/components/responses/Error'}
+  /users/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: Получить оператора UI
+      x-roles: [full_access]
+      responses:
+        '200':
+          description: Без пароля/hash/сессий
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [Users]
+      operationId: updateUser
+      summary: Изменить login, имя, роль или отключить оператора
+      description: |
+        Нельзя локально отключить/понизить последнего активного full_access.
+        Изменение прав инвалидирует соответствующие сессии/SSE и поколение
+        cursor; изолированная площадка узнает изменение после обмена.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserPatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Оператор обновлён
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /users/{id}/password:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      tags: [Users]
+      operationId: resetUserPassword
+      summary: Заменить локальный пароль оператора и отозвать его сессии
+      description: If-Match относится к user. Password/hash никогда не возвращаются.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResetPassword'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '204': {$ref: '#/components/responses/NoContent'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /settings:
+    get:
+      tags: [State]
+      operationId: getSettings
+      summary: Получить безопасные бизнес-настройки
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Нет deployment/secret/Vault значений
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Settings'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [State]
+      operationId: updateSettings
+      summary: Изменить режим клиентского S3-входа
+      description: own_only/provider_only/both не меняют UI-auth и не убирают backend credentials.
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsPatch'}
+      responses:
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '200':
+          description: Локальные настройки приняты
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Settings'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        default: {$ref: '#/components/responses/Error'}
+  /operations:
+    get:
+      tags: [State]
+      operationId: listOperations
+      summary: Перечислить безопасный прогресс операций
+      description: Секретные ресурсы редактируются из targets/reason обеим ролям; route не раскрывает credentials/users/audit.
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Ограниченная страница, а не вся очередь
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OperationPage'}
+        default: {$ref: '#/components/responses/Error'}
+  /operations/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      tags: [State]
+      operationId: getOperation
+      summary: Получить безопасный desired/applied прогресс
+      x-roles: [full_access, read_only]
+      responses:
+        '200':
+          description: Без секретов, provider payload и чувствительных идентификаторов
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Operation'}
+        default: {$ref: '#/components/responses/Error'}
+  /capabilities:
+    get:
+      tags: [State, Sources]
+      operationId: listCapabilitySummaries
+      summary: Перечислить безопасные сводки возможностей источников
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Страница сводок для продолжения snapshot
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CapabilitySummaryPage'}
+        default: {$ref: '#/components/responses/Error'}
+  /audit:
+    get:
+      tags: [State]
+      operationId: listAudit
+      summary: Получить аудит управления без значений секретов
+      x-roles: [full_access]
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageCursor'}
+      responses:
+        '200':
+          description: Типизированные записи без raw request/response и password hash
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditPage'}
+        default: {$ref: '#/components/responses/Error'}
+  /events:
+    get:
+      tags: [Events]
+      operationId: subscribeEvents
+      summary: Подписаться на один безопасный SSE feed вкладки
+      description: |
+        Cookie/session те же, что у REST; токенов в URL нет. На первом подключении
+        cursor из snapshot передаётся query; при reconnect Last-Event-ID имеет
+        приоритет. Cursor scoped к site/feed epoch/authorization generation.
+        Истёкший/несовместимый cursor: resync_required и закрытие, затем snapshot.
+        Некорректный cursor не отражается в ошибке. Каждый SSE frame имеет id:
+        eventId, event: kind, data: JSON EventEnvelope. Heartbeat — комментарий.
+        Нет provider payload/секретов. Full-only invalidations principals/keys/credentials/
+        users/audit исключаются до сериализации и при replay для read_only.
+        Очередь и агрегация ограничены; медленный клиент получает resync_required.
+      x-roles: [full_access, read_only]
+      parameters:
+        - {$ref: '#/components/parameters/EventCursor'}
+        - {$ref: '#/components/parameters/LastEventId'}
+      responses:
+        '200':
+          description: SSE frames; схема описывает JSON data каждого сообщения, не весь поток
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+            X-Accel-Buffering:
+              description: Прокси не буферизует события
+              schema: {type: string, const: 'no'}
+          content:
+            text/event-stream:
+              schema: {type: string}
+              x-event-data-schema: {$ref: '#/components/schemas/EventEnvelope'}
+              x-read-only-event-data-schema: {$ref: '#/components/schemas/ReadOnlyEventEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429':
+          description: Достигнут предел активных SSE-подключений
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Поток временно недоступен
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-hydra_session
+      description: Непрозрачная серверная сессия; HttpOnly; Secure; SameSite=Strict; Path=/; без Domain.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Стабильный UUID ресурса
+      schema: {$ref: '#/components/schemas/Uuid'}
+    SourceId:
+      name: sourceId
+      in: path
+      required: true
+      description: Стабильный UUID физического источника в binding
+      schema: {$ref: '#/components/schemas/Uuid'}
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: |
+        Ровно один сильный quoted ETag текущего изменяемого ресурса. Для добавления
+        binding — ETag bucket; для изменения/удаления binding — его revision.
+        Wildcard, weak ETag и список не допускаются. Нет заголовка — 428,
+        устаревший — 412. Семантическая проверка актуальных used capabilities
+        обязательна независимо от precondition.
+      schema:
+        type: string
+        pattern: '^"[A-Za-z0-9._~-]+"$'
+        minLength: 3
+        maxLength: 130
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Случайный UUID команды, scoped к site/организации/оператору/методу/path.
+        Повтор той же команды возвращает исходный результат/Operation; другое
+        содержимое с тем же ключом — 409 IdempotencyConflict. Свежая авторизация
+        обязательна и на replay. Нельзя сохранять raw password/secret/CSRF или
+        plaintext sensitive response в idempotency record.
+        Create-key replay возвращает только прежний Key metadata, без secret.
+        Completed retention default 24h; pending/неоднозначные исходы не GC по TTL.
+        Exactly-once между автономными sites не обещан; смена site epoch требует
+        нового чтения состояния, не слепого автоматического replay мутации.
+      schema: {$ref: '#/components/schemas/Uuid'}
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: |
+        Токен собственной сессии из auth/session/login. Не session token.
+        Проверяется вместе с точным Origin для всех authenticated mutations;
+        не записывается в logs/audit/SSE. SameSite cookie не заменяет проверку.
+      schema:
+        type: string
+        minLength: 32
+        maxLength: 256
+        pattern: '^[A-Za-z0-9_-]+$'
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: Инженерный размер страницы, не численный SLO
+      schema: {type: integer, minimum: 1, maximum: 1000, default: 100}
+    PageCursor:
+      name: cursor
+      in: query
+      required: false
+      description: |
+        Непрозрачное продолжение конкретной коллекции и её collectionRevision.
+        Не токен авторизации. При истечении — 409 PageCursorExpired; клиент
+        перечитывает коллекцию/snapshot. Ошибки не отражают значение cursor.
+      schema: {$ref: '#/components/schemas/OpaqueCursor'}
+    EventCursor:
+      name: cursor
+      in: query
+      required: false
+      description: Начальный eventCursor snapshot; Last-Event-ID при reconnect имеет приоритет.
+      schema: {$ref: '#/components/schemas/OpaqueCursor'}
+    LastEventId:
+      name: Last-Event-ID
+      in: header
+      required: false
+      description: Последний принятый eventId; на reconnect переопределяет query cursor.
+      schema: {$ref: '#/components/schemas/OpaqueCursor'}
+  headers:
+    ETag:
+      description: Один сильный quoted ETag соответствующей public revision
+      schema: {type: string, pattern: '^"[A-Za-z0-9._~-]+"$'}
+    Location:
+      description: Относительный URI созданного ресурса или /api/v1/operations/{id} для 202
+      schema: {type: string, format: uri-reference}
+    NoStore:
+      description: Ответ не сохраняется HTTP/browser/proxy кэшами
+      schema: {type: string, const: no-store}
+    RequestId:
+      description: Безопасный UUID для сопоставления ошибки с журналом
+      schema: {$ref: '#/components/schemas/Uuid'}
+    SessionCookie:
+      description: __Host-hydra_session с новым opaque token; HttpOnly; Secure; SameSite=Strict; Path=/; без Domain.
+      schema: {type: string, writeOnly: true}
+    ExpiredSessionCookie:
+      description: __Host-hydra_session с Max-Age=0; HttpOnly; Secure; SameSite=Strict; Path=/; без Domain.
+      schema: {type: string, writeOnly: true}
+  responses:
+    Error:
+      description: |
+        Безопасная ошибка JSON. Включает 400 некорректного запроса/обязательного
+        Idempotency-Key, 401, 403, 404, 409, 412, 413, 422, 428, 429 и 503. Сервер
+        проверяет роль до чувствительного lookup; read_only всегда получает 403
+        на full-only endpoint независимо от существования UUID. Нет raw request,
+        provider response, cursor, токенов, passwords или ключей в message/details.
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/RequestId'}
+        Cache-Control: {$ref: '#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: Сессия отсутствует/недействительна; login не раскрывает существование пользователя
+      headers:
+        Cache-Control: {$ref: '#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: Роль/Origin/CSRF не разрешают запрос; sensitive resource lookup не выполняется
+      headers:
+        Cache-Control: {$ref: '#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: Смысловой конфликт, ResourceBusy, KeyIdConflict, IdempotencyConflict или недоступный вариант rejoin
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    SourceCapabilityConflict:
+      description: |
+        409 SourceCapabilityConflict. details — непустой missing list функций
+        с capability/reason/sourceId/action. Включает unsupported, unknown,
+        forbidden, несовместимую политику/историю. Binding не активируется;
+        capabilities/политика молча не понижаются. На том же route возможны
+        обычные 409 IdempotencyConflict/ResourceBusy; они имеют общий Error DTO.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - {$ref: '#/components/schemas/SourceCapabilityConflictError'}
+              - allOf:
+                  - {$ref: '#/components/schemas/Error'}
+                  - properties:
+                      code:
+                        not: {const: SourceCapabilityConflict}
+    PreconditionFailed:
+      description: 412 StaleRevision; ресурс изменился, требуется GET и новое осознанное действие
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    PreconditionRequired:
+      description: 428 RevisionRequired; обязательный If-Match отсутствует
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    RequestTooLarge:
+      description: |
+        413 RequestTooLarge. UTF-8 JSON body превышает инженерный admin-предел
+        management.maxRequestBodyBytes=262144 (256KiB) либо mutation создаёт
+        encoded control event больше 262144 байт. Размер body проверяется при
+        ограниченном чтении независимо от Content-Length/chunked; размер
+        полностью закодированного control event — до durable acceptance.
+        Непередаваемая конфигурация/команда не принимается. Encoded peer batch
+        имеет отдельный предел 1048576 байт (1MiB). Это не лимит S3 upload и
+        не пользовательский SLO. Ошибка не отражает body или provider payload.
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/RequestId'}
+        Cache-Control: {$ref: '#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    RateLimited:
+      description: Ограничение частоты, в том числе защиты login
+      headers:
+        Retry-After:
+          description: Число секунд до повторной попытки
+          schema: {type: string, pattern: '^[0-9]+$'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NoContent:
+      description: Команда завершена локально, тела ответа нет
+      headers:
+        Cache-Control: {$ref: '#/components/headers/NoStore'}
+    Accepted:
+      description: |
+        Долговечная команда принята локально. 202 не означает завершённое
+        применение на всех источниках/площадках. Поля targets безопасны;
+        progress/state различают desired/applied, partial и blocked.
+      headers:
+        Location: {$ref: '#/components/headers/Location'}
+        Cache-Control: {$ref: '#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Operation'}
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+      description: Стабильный UUID; не переиспользуется для другой сущности
+    Revision:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: '^[A-Za-z0-9._~-]+$'
+      description: Непрозрачная public revision без кавычек ETag; не сравнивать лексикографически или как число
+    DecimalUint64:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)$'
+      maxLength: 20
+      description: Десятичное uint64 от 0 до 18446744073709551615; диапазон дополнительно проверяет сервер
+    UtcTimestamp:
+      type: string
+      format: date-time
+      pattern: 'Z$'
+      description: RFC3339 UTC с суффиксом Z
+    OpaqueCursor:
+      type: string
+      minLength: 16
+      maxLength: 2048
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: Непрозрачный проверяемый cursor; не credential и не последовательность для арифметики
+    SafeReason:
+      type: string
+      minLength: 1
+      maxLength: 1024
+      description: Безопасное объяснение по-русски без входных секретов, cursor или произвольного provider payload
+    DisplayName:
+      type: string
+      minLength: 1
+      maxLength: 200
+    Role:
+      type: string
+      enum: [full_access, read_only]
+    ApplyState:
+      type: string
+      enum: [pending, applying, applied, partial, blocked, failed]
+    ErrorCode:
+      type: string
+      enum:
+        - InvalidRequest
+        - RequestTooLarge
+        - ValidationFailed
+        - Unauthorized
+        - Forbidden
+        - OriginRejected
+        - CsrfRejected
+        - NotFound
+        - RevisionRequired
+        - StaleRevision
+        - IdempotencyKeyRequired
+        - IdempotencyConflict
+        - SourceCapabilityConflict
+        - ResourceBusy
+        - KeyIdConflict
+        - KeyInactive
+        - RejoinUnavailable
+        - PageCursorExpired
+        - InvalidCursor
+        - LastAdministratorRequired
+        - MasterKeyUnavailable
+        - RateLimited
+        - Unavailable
+        - InternalError
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [capability, reason]
+      properties:
+        capability: {$ref: '#/components/schemas/CapabilityName'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+        sourceId: {$ref: '#/components/schemas/Uuid'}
+        action: {$ref: '#/components/schemas/CapabilityOperation'}
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message, requestId, details]
+      properties:
+        code: {$ref: '#/components/schemas/ErrorCode'}
+        message: {$ref: '#/components/schemas/SafeReason'}
+        requestId: {$ref: '#/components/schemas/Uuid'}
+        details:
+          type: array
+          maxItems: 256
+          items: {$ref: '#/components/schemas/ErrorDetail'}
+    SourceCapabilityConflictError:
+      type: object
+      additionalProperties: false
+      required: [code, message, requestId, details]
+      properties:
+        code: {type: string, const: SourceCapabilityConflict}
+        message: {$ref: '#/components/schemas/SafeReason'}
+        requestId: {$ref: '#/components/schemas/Uuid'}
+        details:
+          type: array
+          minItems: 1
+          maxItems: 256
+          description: Missing list; неизвестное/forbidden критической функции также считается отсутствующим подтверждением
+          items: {$ref: '#/components/schemas/ErrorDetail'}
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [login, password]
+      properties:
+        login: {type: string, minLength: 1, maxLength: 128, writeOnly: true}
+        password: {type: string, minLength: 1, maxLength: 1024, format: password, writeOnly: true}
+    SessionUser:
+      type: object
+      additionalProperties: false
+      required: [id, login, displayName, role, revision]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        login: {type: string, minLength: 1, maxLength: 128}
+        displayName: {$ref: '#/components/schemas/DisplayName'}
+        role: {$ref: '#/components/schemas/Role'}
+        revision: {$ref: '#/components/schemas/Revision'}
+    Session:
+      type: object
+      additionalProperties: false
+      required: [user, issuedAt, expiresAt, authorizationGeneration, csrfToken]
+      properties:
+        user: {$ref: '#/components/schemas/SessionUser'}
+        issuedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        expiresAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        authorizationGeneration: {$ref: '#/components/schemas/DecimalUint64'}
+        csrfToken:
+          type: string
+          minLength: 32
+          maxLength: 256
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: Защита мутаций этой сессии; не session token, не передаётся в SSE/logs/audit
+    NewPassword:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 1024
+      writeOnly: true
+      description: Инженерный minimum; пароль не trim/normalize и не возвращается
+    ChangeOwnPassword:
+      type: object
+      additionalProperties: false
+      required: [oldPassword, newPassword]
+      properties:
+        oldPassword: {type: string, minLength: 1, maxLength: 1024, format: password, writeOnly: true}
+        newPassword: {$ref: '#/components/schemas/NewPassword'}
+    ResetPassword:
+      type: object
+      additionalProperties: false
+      required: [newPassword]
+      properties:
+        newPassword: {$ref: '#/components/schemas/NewPassword'}
+    SiteReplacementRequest:
+      type: object
+      additionalProperties: false
+      required: [replacementSiteId, name, peerEndpoint, externalFenceConfirmed, reason]
+      properties:
+        replacementSiteId: {$ref: '#/components/schemas/Uuid'}
+        name: {type: string, minLength: 1, maxLength: 128}
+        peerEndpoint: {type: string, format: uri, maxLength: 2048, pattern: '^https://'}
+        externalFenceConfirmed: {type: boolean, const: true}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    S3ReconstructionStatus:
+      type: object
+      additionalProperties: false
+      required: [state, nativeWorkEnabled, revision]
+      properties:
+        state: {type: string, enum: [inactive, inert, applied]}
+        nativeWorkEnabled: {type: boolean}
+        revision: {$ref: '#/components/schemas/Revision'}
+    S3RecoveryPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [buckets, reason]
+      properties:
+        reason: {$ref: '#/components/schemas/SafeReason'}
+        buckets:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            type: object
+            additionalProperties: false
+            required: [bucketId, policy, sourceOrder, importHistory]
+            properties:
+              bucketId: {$ref: '#/components/schemas/Uuid'}
+              policy: {type: string, enum: [source_priority, native_last_modified, manual]}
+              sourceOrder: {type: array, minItems: 1, maxItems: 32, uniqueItems: true, items: {$ref: '#/components/schemas/Uuid'}}
+              importHistory: {type: boolean}
+    S3RecoveryPreview:
+      type: object
+      additionalProperties: false
+      required: [id, state, revision, candidates, conflicts, unknownMultipart, countsLowerBound]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        state: {type: string}
+        revision: {$ref: '#/components/schemas/Revision'}
+        code: {type: [string, 'null']}
+        candidates: {$ref: '#/components/schemas/DecimalUint64'}
+        conflicts: {$ref: '#/components/schemas/DecimalUint64'}
+        unknownMultipart: {$ref: '#/components/schemas/DecimalUint64'}
+        countsLowerBound: {type: boolean}
+    S3RecoveryConflict:
+      type: object
+      additionalProperties: false
+      required: [bucketId, keyBase64, keyDisplay, selectedCandidateId, lossConfirmationRequired, candidates]
+      properties:
+        bucketId: {$ref: '#/components/schemas/Uuid'}
+        keyBase64: {type: string, minLength: 4, maxLength: 1368, contentEncoding: base64}
+        keyDisplay: {type: string}
+        selectedCandidateId: {oneOf: [{$ref: '#/components/schemas/Uuid'}, {type: 'null'}]}
+        lossConfirmationRequired: {type: boolean}
+        candidates:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, sourceId, bytes, deleteMarker, nativeLastModifiedUs]
+            properties:
+              id: {$ref: '#/components/schemas/Uuid'}
+              sourceId: {$ref: '#/components/schemas/Uuid'}
+              bytes: {$ref: '#/components/schemas/DecimalUint64'}
+              deleteMarker: {type: boolean}
+              nativeLastModifiedUs: {type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]*)$'}
+    S3RecoveryConflictPage:
+      type: object
+      additionalProperties: false
+      required: [previewId, revision, items, nextCursor]
+      properties:
+        previewId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        items: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/S3RecoveryConflict'}}
+        nextCursor: {type: [string, 'null']}
+    S3RecoveryResolution:
+      type: object
+      additionalProperties: false
+      required: [previewRevision, bucketId, keyBase64, candidateId, reason]
+      properties:
+        previewRevision: {$ref: '#/components/schemas/Revision'}
+        bucketId: {$ref: '#/components/schemas/Uuid'}
+        keyBase64: {type: string, minLength: 4, maxLength: 1368, contentEncoding: base64}
+        candidateId: {$ref: '#/components/schemas/Uuid'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    S3RecoveryApply:
+      type: object
+      additionalProperties: false
+      required: [previewRevision, confirmUnversionedLoss, reason]
+      properties:
+        previewRevision: {$ref: '#/components/schemas/Revision'}
+        confirmUnversionedLoss: {type: boolean}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    ReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    SiteMode:
+      type: string
+      enum: [connected, autonomous, manual_rejoin_required]
+    Site:
+      type: object
+      additionalProperties: false
+      required: [id, name, primary, lastSeenAt, mode, revision]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        primary: {type: boolean, description: Последнее известное назначение primary на читаемой площадке}
+        lastSeenAt:
+          oneOf:
+            - {$ref: '#/components/schemas/UtcTimestamp'}
+            - {type: 'null'}
+        mode: {type: string, enum: [connected, autonomous, manual_rejoin_required, registered]}
+        revision: {$ref: '#/components/schemas/Revision'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+        clockWarning: {type: boolean}
+        replication: {$ref: '#/components/schemas/PeerFrontier'}
+    PeerFrontier:
+      type: object
+      additionalProperties: false
+      required: [siteId, epoch, receivedThrough, appliedThrough, remoteReceivedThrough, remoteAppliedThrough, mode, pendingReason]
+      properties:
+        siteId: {$ref: '#/components/schemas/Uuid'}
+        epoch:
+          oneOf:
+            - {$ref: '#/components/schemas/Uuid'}
+            - {type: 'null'}
+        receivedThrough: {$ref: '#/components/schemas/DecimalUint64'}
+        appliedThrough: {$ref: '#/components/schemas/DecimalUint64'}
+        remoteReceivedThrough: {$ref: '#/components/schemas/DecimalUint64'}
+        remoteAppliedThrough: {$ref: '#/components/schemas/DecimalUint64'}
+        mode: {$ref: '#/components/schemas/SiteMode'}
+        pendingReason:
+          oneOf:
+            - {$ref: '#/components/schemas/SafeReason'}
+            - {type: 'null'}
+        pendingCode:
+          type: [string, 'null']
+          pattern: '^[A-Z][A-Z0-9_]{0,63}$'
+    SiteCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+    SitePatch:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+    RecoverySnapshot:
+      type: object
+      additionalProperties: false
+      required: [id, sourceSiteId, recipientSiteId, journalEpoch, barrierSequence, state, direction, retainedBytes, sourceGeneration, code, createdAt, revision]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        sourceSiteId: {$ref: '#/components/schemas/Uuid'}
+        recipientSiteId:
+          oneOf:
+            - {$ref: '#/components/schemas/Uuid'}
+            - {type: 'null'}
+        journalEpoch: {$ref: '#/components/schemas/Uuid'}
+        barrierSequence: {$ref: '#/components/schemas/DecimalUint64'}
+        state: {type: string, enum: [building, complete, retired, failed]}
+        direction: {type: string, enum: [export, import]}
+        retainedBytes: {$ref: '#/components/schemas/DecimalUint64'}
+        sourceGeneration:
+          oneOf:
+            - {$ref: '#/components/schemas/DecimalUint64'}
+            - {type: 'null'}
+        code:
+          type: [string, 'null']
+          maxLength: 80
+          pattern: '^[A-Z0-9_]+$'
+          description: Только безопасный код состояния; provider message не передаётся
+        createdAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        revision: {$ref: '#/components/schemas/Revision'}
+    RecoverySnapshotPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/RecoverySnapshot'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    RecoverySnapshotCreate:
+      type: object
+      additionalProperties: false
+      required: [recipientSiteId, reason]
+      properties:
+        recipientSiteId: {$ref: '#/components/schemas/Uuid'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    RecoveryCompaction:
+      type: object
+      additionalProperties: false
+      required: [retention, retainedSnapshotBytes, pins, compactIdentities, countsLowerBound, revision]
+      properties:
+        retention:
+          type: string
+          pattern: '^[1-9][0-9]*s$'
+          description: Runtime safe replay retention, минимум14d; не TTL истории объектов
+        retainedSnapshotBytes: {$ref: '#/components/schemas/DecimalUint64'}
+        pins: {$ref: '#/components/schemas/DecimalUint64'}
+        compactIdentities: {$ref: '#/components/schemas/DecimalUint64'}
+        countsLowerBound: {type: boolean, description: true означает ограниченные1000 счётчики}
+        revision: {$ref: '#/components/schemas/Revision'}
+    RecoveryCompactionRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    RejoinChoice:
+      type: string
+      enum: [journal, snapshot]
+    RejoinOption:
+      type: object
+      additionalProperties: false
+      required: [choice, available, reason, preservesLocalPending]
+      properties:
+        choice: {$ref: '#/components/schemas/RejoinChoice'}
+        available: {type: boolean}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+        preservesLocalPending: {type: boolean, const: true}
+    RejoinOptions:
+      type: object
+      additionalProperties: false
+      required: [siteId, siteRevision, mode, manualReviewAfter, localPendingCount, options]
+      properties:
+        siteId: {$ref: '#/components/schemas/Uuid'}
+        siteRevision: {$ref: '#/components/schemas/Revision'}
+        mode: {$ref: '#/components/schemas/SiteMode'}
+        manualReviewAfter:
+          type: string
+          pattern: '^[1-9][0-9]*(s|m|h|d)$'
+          description: Read-only значение chart replication.rejoin.manualReviewAfter, default 14d; не TTL
+        localPendingCount: {$ref: '#/components/schemas/DecimalUint64'}
+        localPendingCountLowerBound: {type: boolean, description: Счётчик ограничен1000; true означает нижнюю границу}
+        options:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: Ровно journal и snapshot, включая недоступный вариант с причиной
+          items: {$ref: '#/components/schemas/RejoinOption'}
+    RejoinRequest:
+      type: object
+      additionalProperties: false
+      required: [choice, siteRevision, reason]
+      properties:
+        choice: {$ref: '#/components/schemas/RejoinChoice'}
+        siteRevision: {$ref: '#/components/schemas/Revision'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    BucketName:
+      type: string
+      minLength: 3
+      maxLength: 63
+      pattern: '^[a-z0-9][a-z0-9.-]*[a-z0-9]$'
+      description: S3-совместимое логическое имя; полные ограничения DNS/IP проверяет сервер, имя после создания неизменно
+    BucketState:
+      type: string
+      enum: [initializing, ready, degraded, blocked]
+    Bucket:
+      type: object
+      additionalProperties: false
+      required: [id, name, displayName, state, revision, policyRevision, capabilities]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        name: {$ref: '#/components/schemas/BucketName'}
+        displayName: {$ref: '#/components/schemas/DisplayName'}
+        state: {$ref: '#/components/schemas/BucketState'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        policyRevision: {$ref: '#/components/schemas/Revision'}
+        capabilities: {$ref: '#/components/schemas/BucketCapabilities'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    BucketCreate:
+      type: object
+      additionalProperties: false
+      required: [name, displayName, policy]
+      properties:
+        name: {$ref: '#/components/schemas/BucketName'}
+        displayName: {$ref: '#/components/schemas/DisplayName'}
+        policy: {$ref: '#/components/schemas/BucketCreatePolicy'}
+    BucketCreatePolicy:
+      type: object
+      additionalProperties: false
+      required: [conflictMode]
+      description: При создании используется настроенный интервал аудита. Native-настройки и интервал меняются через PATCH политики бакета.
+      properties:
+        conflictMode: {$ref: '#/components/schemas/ConflictMode'}
+        partitionBackground: {$ref: '#/components/schemas/PartitionBackground'}
+        versioningMode: {$ref: '#/components/schemas/VersioningMode'}
+        importExistingVersions:
+          type: boolean
+          default: false
+          description: Импорт истории до подключения; при false текущие и будущие собственные версии сохраняются
+    BucketPatch:
+      type: object
+      additionalProperties: false
+      required: [displayName]
+      properties:
+        displayName: {$ref: '#/components/schemas/DisplayName'}
+    ConflictMode:
+      type: string
+      enum: [primary_site, time_order]
+      description: Обязательный явный выбор при создании; default отсутствует
+    VersioningMode:
+      type: string
+      enum: [disabled, enabled]
+      default: disabled
+      description: Один согласованный режим у всех источников; смена не удаляет существующую историю
+    BucketPolicyConfiguration:
+      type: object
+      additionalProperties: false
+      required: [conflictMode]
+      properties:
+        conflictMode: {$ref: '#/components/schemas/ConflictMode'}
+        partitionBackground: {$ref: '#/components/schemas/PartitionBackground'}
+        versioningMode: {$ref: '#/components/schemas/VersioningMode'}
+        importExistingVersions:
+          type: boolean
+          default: false
+          description: Импорт истории до подключения; при false не отбрасывает текущие/будущие собственные версии
+        nativeSettings: {$ref: '#/components/schemas/NativeSettings'}
+        nativeAuditInterval:
+          type: string
+          pattern: '^[1-9][0-9]*(s|m|h|d)$'
+          default: 24h
+          description: Интервал редкого аудита после завершения предыдущего; от 1 секунды до 365 дней. Runtime default применяется только к новым записям.
+    BucketPolicyPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        conflictMode: {$ref: '#/components/schemas/ConflictMode'}
+        partitionBackground: {$ref: '#/components/schemas/PartitionBackground'}
+        versioningMode: {$ref: '#/components/schemas/VersioningMode'}
+        importExistingVersions: {type: boolean}
+        nativeSettings: {$ref: '#/components/schemas/NativeSettings'}
+        nativeAuditInterval:
+          type: string
+          pattern: '^[1-9][0-9]*(s|m|h|d)$'
+          description: Рабочая настройка PG; от 1 секунды до 365 дней, не интервал постоянного опроса S3.
+    PartitionBackground:
+      type: string
+      enum: [defer, local_primary]
+      default: defer
+      description: |
+        Фон для этого виртуального бакета. defer ждёт согласования журналов;
+        local_primary разрешает его локально известной primary. Hard guards,
+        неизвестные исходы и обычная репликация входящих операций сохраняются.
+        Runtime default действует на новые бакеты, restart не меняет PG-настройку.
+    AppliedSourcePolicy:
+      type: object
+      additionalProperties: false
+      required: [sourceId, state]
+      properties:
+        sourceId: {$ref: '#/components/schemas/Uuid'}
+        state: {$ref: '#/components/schemas/ApplyState'}
+        appliedRevision: {$ref: '#/components/schemas/Revision'}
+        appliedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+        actualCheckedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        actual:
+          type: object
+          additionalProperties: false
+          properties:
+            versioningMode: {$ref: '#/components/schemas/VersioningMode'}
+            nativeSettings: {$ref: '#/components/schemas/NativeSettings'}
+    BucketPolicy:
+      type: object
+      additionalProperties: false
+      required: [bucketId, revision, desired, applyState, appliedSources]
+      properties:
+        bucketId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        desired: {$ref: '#/components/schemas/BucketPolicyConfiguration'}
+        applyState: {$ref: '#/components/schemas/ApplyState'}
+        appliedSources:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/AppliedSourcePolicy'}
+        operationId: {$ref: '#/components/schemas/Uuid'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    NativeSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        Только общее подтверждённое standard S3 API. Пропущенное поле PATCH
+        сохраняется; null означает не управлять этой настройкой, не очистить её.
+        Пустые rules явно очищают lifecycle/CORS, если это допустимо. Vendor API,
+        скрытого TTL и emulation нет. Lifecycle заранее не считается доступным,
+        в том числе для Selectel. Каждое действие требует собственного evidence.
+      properties:
+        objectLock:
+          oneOf:
+            - {$ref: '#/components/schemas/NativeObjectLock'}
+            - {type: 'null'}
+        lifecycle:
+          oneOf:
+            - {$ref: '#/components/schemas/NativeLifecycle'}
+            - {type: 'null'}
+        cors:
+          oneOf:
+            - {$ref: '#/components/schemas/NativeCors'}
+            - {type: 'null'}
+    NativeObjectLock:
+      type: object
+      additionalProperties: false
+      required: [enabled, defaultRetention]
+      properties:
+        enabled:
+          type: boolean
+          description: Уже включённый Object Lock не выключается; недопустимый переход отклоняется
+        defaultRetention:
+          oneOf:
+            - {$ref: '#/components/schemas/RetentionRule'}
+            - {type: 'null'}
+          description: Native bucket default retention, не собственный таймер удаления
+    RetentionRule:
+      oneOf:
+        - {$ref: '#/components/schemas/RetentionDays'}
+        - {$ref: '#/components/schemas/RetentionYears'}
+      discriminator:
+        propertyName: unit
+        mapping:
+          days: '#/components/schemas/RetentionDays'
+          years: '#/components/schemas/RetentionYears'
+    RetentionDays:
+      type: object
+      additionalProperties: false
+      required: [mode, unit, value]
+      properties:
+        mode: {type: string, enum: [GOVERNANCE, COMPLIANCE]}
+        unit: {type: string, const: days}
+        value: {type: integer, minimum: 1, maximum: 2147483647}
+    RetentionYears:
+      type: object
+      additionalProperties: false
+      required: [mode, unit, value]
+      properties:
+        mode: {type: string, enum: [GOVERNANCE, COMPLIANCE]}
+        unit: {type: string, const: years}
+        value: {type: integer, minimum: 1, maximum: 2147483647}
+    NativeLifecycle:
+      type: object
+      additionalProperties: false
+      required: [rules]
+      properties:
+        rules:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/LifecycleRule'}
+    ObjectTag:
+      type: object
+      additionalProperties: false
+      required: [key, value]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 128}
+        value: {type: string, maxLength: 256}
+    LifecycleFilter:
+      type: object
+      additionalProperties: false
+      properties:
+        prefix: {type: string, maxLength: 1024, description: "Точный пользовательский префикс, не служебное пространство"}
+        tags:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/ObjectTag'}
+    LifecycleExpiration:
+      oneOf:
+        - {$ref: '#/components/schemas/ExpirationDays'}
+        - {$ref: '#/components/schemas/ExpirationDate'}
+        - {$ref: '#/components/schemas/ExpirationDeleteMarker'}
+      discriminator:
+        propertyName: kind
+        mapping:
+          days: '#/components/schemas/ExpirationDays'
+          date: '#/components/schemas/ExpirationDate'
+          expired_delete_marker: '#/components/schemas/ExpirationDeleteMarker'
+    ExpirationDays:
+      type: object
+      additionalProperties: false
+      required: [kind, days]
+      properties:
+        kind: {type: string, const: days}
+        days: {type: integer, minimum: 1, maximum: 2147483647}
+    ExpirationDate:
+      type: object
+      additionalProperties: false
+      required: [kind, date]
+      properties:
+        kind: {type: string, const: date}
+        date: {$ref: '#/components/schemas/UtcTimestamp'}
+    ExpirationDeleteMarker:
+      type: object
+      additionalProperties: false
+      required: [kind, enabled]
+      properties:
+        kind: {type: string, const: expired_delete_marker}
+        enabled: {type: boolean, const: true}
+    NoncurrentVersionExpiration:
+      type: object
+      additionalProperties: false
+      required: [noncurrentDays]
+      properties:
+        noncurrentDays: {type: integer, minimum: 1, maximum: 2147483647}
+        newerNoncurrentVersions: {type: integer, minimum: 1, maximum: 100}
+    AbortIncompleteMultipart:
+      type: object
+      additionalProperties: false
+      required: [daysAfterInitiation]
+      properties:
+        daysAfterInitiation: {type: integer, minimum: 1, maximum: 2147483647}
+    LifecycleTransition:
+      type: object
+      additionalProperties: false
+      required: [days, storageClass]
+      properties:
+        days: {type: integer, minimum: 0, maximum: 2147483647}
+        storageClass:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Z0-9_]+$'
+          description: Только одинаковая подтверждённая native-семантика класса на всех источниках
+    LifecycleRule:
+      type: object
+      additionalProperties: false
+      required: [id, enabled, filter]
+      anyOf:
+        - {required: [expiration]}
+        - {required: [noncurrentVersionExpiration]}
+        - {required: [abortIncompleteMultipartUpload]}
+        - {required: [transitions]}
+      properties:
+        id: {type: string, minLength: 1, maxLength: 255}
+        enabled: {type: boolean}
+        filter: {$ref: '#/components/schemas/LifecycleFilter'}
+        expiration: {$ref: '#/components/schemas/LifecycleExpiration'}
+        noncurrentVersionExpiration: {$ref: '#/components/schemas/NoncurrentVersionExpiration'}
+        abortIncompleteMultipartUpload: {$ref: '#/components/schemas/AbortIncompleteMultipart'}
+        transitions:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {$ref: '#/components/schemas/LifecycleTransition'}
+    NativeCors:
+      type: object
+      additionalProperties: false
+      required: [rules]
+      properties:
+        rules:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/CorsRule'}
+    CorsRule:
+      type: object
+      additionalProperties: false
+      required: [allowedOrigins, allowedMethods]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 255}
+        allowedOrigins:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {type: string, minLength: 1, maxLength: 2048}
+        allowedMethods:
+          type: array
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items: {type: string, enum: [GET, PUT, POST, DELETE, HEAD]}
+        allowedHeaders:
+          type: array
+          maxItems: 100
+          items: {type: string, minLength: 1, maxLength: 256}
+        exposeHeaders:
+          type: array
+          maxItems: 100
+          items: {type: string, minLength: 1, maxLength: 256}
+        maxAgeSeconds: {type: integer, minimum: 0, maximum: 2147483647}
+    EndpointUrl:
+      type: string
+      format: uri
+      pattern: '^https://[^/@?#]+(?::[0-9]+)?/?$'
+      maxLength: 2048
+      description: Только HTTPS endpoint без userinfo/query/fragment/подписанных URL; SSRF/доступность проверяются отдельно
+    AddressingStyle:
+      type: string
+      enum: [path, virtual_hosted]
+    SourceConnection:
+      type: object
+      additionalProperties: false
+      required: [endpoint, bucketName, region, addressingStyle, verifyTls]
+      properties:
+        endpoint: {$ref: '#/components/schemas/EndpointUrl'}
+        bucketName: {type: string, minLength: 1, maxLength: 255, description: Имя уже существующего физического бакета}
+        region: {type: string, minLength: 1, maxLength: 128}
+        addressingStyle: {$ref: '#/components/schemas/AddressingStyle'}
+        verifyTls: {type: boolean, const: true, default: true}
+    Health:
+      type: object
+      additionalProperties: false
+      required: [state, checkedAt]
+      properties:
+        state: {type: string, enum: [healthy, degraded, unreachable, forbidden, unknown]}
+        checkedAt:
+          oneOf:
+            - {$ref: '#/components/schemas/UtcTimestamp'}
+            - {type: 'null'}
+        lastSuccessAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+      description: Transport/access health отделён от capability state; timeout/403 не доказывают unsupported
+    SourceBackpressure:
+      type: object
+      additionalProperties: false
+      required: [mode, scope, reason, retryNotBefore, maxParallelHeadersPerInstance, recoverySuccesses, lastHttpStatus, lastErrorCode]
+      properties:
+        mode: {type: string, enum: [normal, limited, recovering]}
+        scope: {type: string, const: site}
+        reason: {type: [string, 'null'], enum: [temporarily_limited, temporarily_unavailable, null]}
+        retryNotBefore:
+          oneOf:
+            - {$ref: '#/components/schemas/UtcTimestamp'}
+            - {type: 'null'}
+        maxParallelHeadersPerInstance: {type: [integer, 'null'], minimum: 1, maximum: 65536}
+        recoverySuccesses: {type: integer, minimum: 0, maximum: 16}
+        lastHttpStatus: {type: [integer, 'null'], minimum: 100, maximum: 599}
+        lastErrorCode: {type: [string, 'null'], enum: [SlowDown, InternalError, ServiceUnavailable, RequestTimeout, MalformedCompleteResponse, NativeCompleteError, null]}
+      description: Общее ограничение отправки в источник; normal не доказывает transport health. RetryNotBefore — нижняя граница попытки, не срок завершения. Без provider messages/credentials.
+    Source:
+      type: object
+      additionalProperties: false
+      required: [id, name, endpoint, bucketName, region, addressingStyle, verifyTls, health, state, revision, applyState, appliedConnection]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        endpoint: {$ref: '#/components/schemas/EndpointUrl'}
+        bucketName: {type: string, minLength: 1, maxLength: 255}
+        region: {type: string, minLength: 1, maxLength: 128}
+        addressingStyle: {$ref: '#/components/schemas/AddressingStyle'}
+        verifyTls: {type: boolean, const: true}
+        health: {$ref: '#/components/schemas/Health'}
+        backpressure: {$ref: '#/components/schemas/SourceBackpressure'}
+        state: {type: string, enum: [candidate, ready, blocked, disabled]}
+        revision: {$ref: '#/components/schemas/Revision'}
+        capabilityRevision: {$ref: '#/components/schemas/Revision'}
+        applyState: {$ref: '#/components/schemas/ApplyState'}
+        appliedConnection:
+          oneOf:
+            - {$ref: '#/components/schemas/SourceConnection'}
+            - {type: 'null'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+      description: Верхние connection поля — desired; appliedConnection — проверенная конфигурация. Нет credentialId/key/profile.
+    SourceCreate:
+      type: object
+      additionalProperties: false
+      required: [name, endpoint, bucketName, region, addressingStyle, credentialId]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        endpoint: {$ref: '#/components/schemas/EndpointUrl'}
+        bucketName: {type: string, minLength: 1, maxLength: 255}
+        region: {type: string, minLength: 1, maxLength: 128}
+        addressingStyle: {$ref: '#/components/schemas/AddressingStyle'}
+        verifyTls: {type: boolean, const: true, default: true}
+        credentialId:
+          $ref: '#/components/schemas/Uuid'
+          writeOnly: true
+          description: Ссылка на импортированный профиль; никогда не выдаётся в Source DTO
+    SourcePatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: |
+        Endpoint/bucketName можно изменить только у unbound clean Source.
+        Любой binding, version mappings, незавершённая probe cleanup, MPU или
+        repair obligations запрещают in-place смену любого из этих полей:
+        409 ResourceBusy с объяснением create new Source/add binding/explicit
+        detach старого после обязательств. Region/addressingStyle/credential
+        generation меняются через revalidation desired/applied того же
+        physical identity и не перенаправляют native VersionId в другой bucket.
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        endpoint: {$ref: '#/components/schemas/EndpointUrl'}
+        bucketName: {type: string, minLength: 1, maxLength: 255}
+        region: {type: string, minLength: 1, maxLength: 128}
+        addressingStyle: {$ref: '#/components/schemas/AddressingStyle'}
+        verifyTls: {type: boolean, const: true}
+        credentialId:
+          $ref: '#/components/schemas/Uuid'
+          writeOnly: true
+    SourceBinding:
+      type: object
+      additionalProperties: false
+      required: [bucketId, sourceId, revision, state, observeExternal, readPriority, desiredRevision]
+      properties:
+        bucketId: {$ref: '#/components/schemas/Uuid'}
+        sourceId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        state: {type: string, enum: [candidate, initializing, active, blocked, detached]}
+        observeExternal: {type: boolean, default: true}
+        readPriority: {type: [integer, 'null'], minimum: 0, maximum: 2147483647, description: '0 — явно выбранный primary S3; положительные — fallback по рангу; null — auto после ранжированных. Только актуальные копии, строго последовательно без hedging'}
+        scanInterval: {type: string, pattern: '^[1-9][0-9]*(s|m|h|d)$', default: '86400s', description: Интервал после завершения предыдущего полного обхода; до365d}
+        observer: {$ref: '#/components/schemas/ObserverStatus'}
+        compatibility:
+          type: object
+          additionalProperties: false
+          required: [blocked, missing]
+          properties:
+            blocked: {type: boolean}
+            missing:
+              type: array
+              maxItems: 128
+              items:
+                type: object
+                additionalProperties: false
+                required: [feature, operation, requiredEvidence]
+                properties:
+                  feature: {type: string, maxLength: 128}
+                  operation: {type: string, maxLength: 128}
+                  requiredEvidence:
+                    type: array
+                    maxItems: 32
+                    items: {type: string, maxLength: 128}
+        desiredRevision: {$ref: '#/components/schemas/Revision'}
+        appliedRevision: {$ref: '#/components/schemas/Revision'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    BindingCreate:
+      type: object
+      additionalProperties: false
+      required: [sourceId]
+      properties:
+        sourceId: {$ref: '#/components/schemas/Uuid'}
+        observeExternal: {type: boolean, default: true}
+        readPriority: {type: [integer, 'null'], minimum: 0, maximum: 2147483647, description: Первый binding требует явного0; дополнительный без поля получает auto}
+        scanInterval: {type: string, pattern: '^[1-9][0-9]*(s|m|h|d)$'}
+    BindingPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        observeExternal: {type: boolean}
+        readPriority: {type: [integer, 'null'], minimum: 0, maximum: 2147483647}
+        scanInterval: {type: string, pattern: '^[1-9][0-9]*(s|m|h|d)$'}
+    ObserverStatus:
+      type: object
+      additionalProperties: false
+      required: [modeEpoch, phase, baselineReady, checkpoint, objectsListed, changesConfirmed]
+      properties:
+        modeEpoch: {$ref: '#/components/schemas/DecimalUint64'}
+        phase: {type: string, enum: [idle, baseline, scan, failed]}
+        baselineReady: {type: boolean}
+        checkpoint: {type: boolean, description: Есть долговечная точка продолжения; native cursor не раскрывается}
+        lastSuccessfulScan: {type: [string, 'null'], format: date-time}
+        nextRunAt: {type: [string, 'null'], format: date-time}
+        error: {type: [string, 'null'], maxLength: 128}
+        objectsListed: {$ref: '#/components/schemas/DecimalUint64'}
+        changesConfirmed: {$ref: '#/components/schemas/DecimalUint64'}
+    CapabilityName:
+      type: string
+      enum:
+        - list_bucket
+        - get_object
+        - head_object
+        - put_object
+        - delete_object
+        - copy_object
+        - multipart_write
+        - list_multipart
+        - versioning
+        - list_versions
+        - get_version
+        - delete_version
+        - conditional_read
+        - conditional_write
+        - checksum
+        - user_metadata
+        - tags
+        - object_lock
+        - retention
+        - legal_hold
+        - lifecycle
+        - lifecycle_expiration
+        - lifecycle_noncurrent_expiration
+        - lifecycle_abort_multipart
+        - lifecycle_transition
+        - cors
+        - management_auth
+        - management_revision
+        - management_validation
+        - management_dependency
+      description: Идентификатор конкретной функции, а не имя поставщика; management_* применимы только к ErrorDetail
+    CapabilityOperation:
+      type: string
+      enum:
+        - ListObjectsV2
+        - GetObject
+        - HeadObject
+        - PutObject
+        - DeleteObject
+        - DeleteObjects
+        - CopyObject
+        - CreateMultipartUpload
+        - UploadPart
+        - UploadPartCopy
+        - CompleteMultipartUpload
+        - AbortMultipartUpload
+        - ListMultipartUploads
+        - ListParts
+        - GetBucketVersioning
+        - PutBucketVersioning
+        - ListObjectVersions
+        - GetObjectVersion
+        - DeleteObjectVersion
+        - ConditionalGetObject
+        - ConditionalPutObject
+        - ConditionalDeleteObject
+        - GetObjectTagging
+        - PutObjectTagging
+        - GetObjectLockConfiguration
+        - PutObjectLockConfiguration
+        - GetObjectRetention
+        - PutObjectRetention
+        - GetObjectLegalHold
+        - PutObjectLegalHold
+        - GetBucketLifecycleConfiguration
+        - PutBucketLifecycleConfiguration
+        - DeleteBucketLifecycle
+        - GetBucketCors
+        - PutBucketCors
+        - DeleteBucketCors
+        - ActivateBinding
+        - ApplyPolicy
+        - RejoinSite
+        - ValidateManagement
+    CapabilityState:
+      type: string
+      enum: [supported, unsupported, forbidden, unknown]
+    CapabilityEvidence:
+      type: object
+      additionalProperties: false
+      required: [capability, operation, state, observedAt, evidenceLevel, enabledState, reason]
+      properties:
+        capability: {$ref: '#/components/schemas/CapabilityName'}
+        operation: {$ref: '#/components/schemas/CapabilityOperation'}
+        state: {$ref: '#/components/schemas/CapabilityState'}
+        observedAt:
+          oneOf:
+            - {$ref: '#/components/schemas/UtcTimestamp'}
+            - {type: 'null'}
+        evidenceLevel:
+          type: string
+          enum: [documented, detected, permission_checked, configuration_read, functional_positive, functional_negative, functional_positive_negative, untested]
+        enabledState: {type: string, enum: [enabled, disabled, unknown, not_applicable]}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+      description: Отдельная операция/семантика в контексте endpoint/bucket/credential generation; GET не свидетельствует о PUT
+    DiagnosticCleanup:
+      type: object
+      additionalProperties: false
+      required: [state, remainingObjects, remainingVersions, remainingDeleteMarkers, remainingMultipartUploads]
+      properties:
+        state: {type: string, enum: [not_needed, pending, running, complete, blocked]}
+        remainingObjects: {$ref: '#/components/schemas/DecimalUint64'}
+        remainingVersions: {$ref: '#/components/schemas/DecimalUint64'}
+        remainingDeleteMarkers: {$ref: '#/components/schemas/DecimalUint64'}
+        remainingMultipartUploads: {$ref: '#/components/schemas/DecimalUint64'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+      description: Только временные данные конкретных диагностических запусков; никогда не пользовательский префикс целиком
+    SourceCapabilities:
+      type: object
+      additionalProperties: false
+      required: [sourceId, revision, sourceRevision, credentialGeneration, evidence, cleanup]
+      properties:
+        sourceId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        sourceRevision: {$ref: '#/components/schemas/Revision'}
+        credentialGeneration:
+          $ref: '#/components/schemas/DecimalUint64'
+          description: Только поколение свидетельств, не credential ID/ключ
+        evidence:
+          type: array
+          maxItems: 256
+          items: {$ref: '#/components/schemas/CapabilityEvidence'}
+        cleanup: {$ref: '#/components/schemas/DiagnosticCleanup'}
+    CapabilityDecision:
+      type: object
+      additionalProperties: false
+      required: [capability, state, sourceIds, reason]
+      properties:
+        capability: {$ref: '#/components/schemas/CapabilityName'}
+        state: {$ref: '#/components/schemas/CapabilityState'}
+        sourceIds:
+          type: array
+          maxItems: 1000
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/Uuid'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    BucketCapabilities:
+      type: object
+      additionalProperties: false
+      required: [revision, available, used, decisions, outageExpansion]
+      properties:
+        revision: {$ref: '#/components/schemas/Revision'}
+        available:
+          type: array
+          maxItems: 256
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/CapabilityName'}
+        used:
+          type: array
+          maxItems: 256
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/CapabilityName'}
+        decisions:
+          type: array
+          maxItems: 256
+          items: {$ref: '#/components/schemas/CapabilityDecision'}
+        outageExpansion: {type: boolean, const: false}
+      description: Пересечение frontend и всех включённых bindings, включая временно недоступные; только confirmed supported
+    CapabilitySummary:
+      type: object
+      additionalProperties: false
+      required: [sourceId, revision, supportedCount, unsupportedCount, forbiddenCount, unknownCount, cleanupState]
+      properties:
+        sourceId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        supportedCount: {$ref: '#/components/schemas/DecimalUint64'}
+        unsupportedCount: {$ref: '#/components/schemas/DecimalUint64'}
+        forbiddenCount: {$ref: '#/components/schemas/DecimalUint64'}
+        unknownCount: {$ref: '#/components/schemas/DecimalUint64'}
+        cleanupState: {type: string, enum: [not_needed, pending, running, complete, blocked]}
+    S3Permission:
+      type: string
+      enum: [list_bucket, get_object, head_object, put_object, delete_object, copy_object, multipart_write, list_multipart, list_versions, get_version, delete_version]
+    BucketGrant:
+      oneOf:
+        - {$ref: '#/components/schemas/SimpleBucketGrant'}
+        - {$ref: '#/components/schemas/AdvancedBucketGrant'}
+      discriminator:
+        propertyName: mode
+        mapping:
+          simple: '#/components/schemas/SimpleBucketGrant'
+          advanced: '#/components/schemas/AdvancedBucketGrant'
+    SimpleBucketGrant:
+      type: object
+      additionalProperties: false
+      required: [bucketId, mode, access]
+      properties:
+        bucketId: {$ref: '#/components/schemas/Uuid'}
+        mode: {type: string, const: simple}
+        access: {type: string, enum: [read_only, read_write]}
+    AdvancedBucketGrant:
+      type: object
+      additionalProperties: false
+      required: [bucketId, mode, operations]
+      properties:
+        bucketId: {$ref: '#/components/schemas/Uuid'}
+        mode: {type: string, const: advanced}
+        operations:
+          type: array
+          maxItems: 11
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/S3Permission'}
+    Principal:
+      type: object
+      additionalProperties: false
+      required: [id, name, enabled, revision, grants, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        enabled: {type: boolean}
+        revision: {$ref: '#/components/schemas/Revision'}
+        grants:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/BucketGrant'}
+        createdAt: {$ref: '#/components/schemas/UtcTimestamp'}
+    PrincipalCreate:
+      type: object
+      additionalProperties: false
+      required: [name, grants]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        enabled: {type: boolean, default: true}
+        grants:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/BucketGrant'}
+    PrincipalPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        enabled: {type: boolean}
+        grants:
+          type: array
+          maxItems: 1000
+          description: Полная замена списка; пустой список отрицает весь bucket-доступ
+          items: {$ref: '#/components/schemas/BucketGrant'}
+    Key:
+      type: object
+      additionalProperties: false
+      required: [id, principalId, name, accessKeyId, state, revision, grants, expiresAt, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        principalId: {$ref: '#/components/schemas/Uuid'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        accessKeyId: {type: string, minLength: 1, maxLength: 128, description: Публичный идентификатор собственного ключа; это не Secret Key}
+        state: {type: string, enum: [active, revoked]}
+        revision: {$ref: '#/components/schemas/Revision'}
+        grants:
+          type: array
+          maxItems: 1000
+          description: Эффективные права — пересечение key grants и principal grants; список не расширяет права принципала
+          items: {$ref: '#/components/schemas/BucketGrant'}
+        expiresAt:
+          oneOf:
+            - {$ref: '#/components/schemas/UtcTimestamp'}
+            - {type: 'null'}
+          description: null — срок не задан; при now >= expiresAt ключ не авторизуется даже с state=active
+        createdAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        revokedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+    KeyCreate:
+      type: object
+      additionalProperties: false
+      required: [principalId, name, grants]
+      properties:
+        principalId: {$ref: '#/components/schemas/Uuid'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        grants:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/BucketGrant'}
+    KeyPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: |
+        Только metadata/права/срок; ни key material, ни AccessKeyId/principalId
+        не изменяются. Пропущенные поля сохраняются, grants заменяет весь список.
+        Для смены simple/advanced одного bucket передаётся обновлённый список
+        с сохранением остальных grants под If-Match текущего Key.
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        grants:
+          type: array
+          maxItems: 1000
+          description: Пустой список запрещает весь bucket-доступ; действуют пересечение с Principal и capabilities
+          items: {$ref: '#/components/schemas/BucketGrant'}
+        expiresAt:
+          oneOf:
+            - {$ref: '#/components/schemas/UtcTimestamp'}
+            - {type: 'null'}
+          description: Явный UTC срок либо null без срока; не снимает revoke и не меняет key material
+    KeySecret:
+      type: object
+      additionalProperties: false
+      x-sensitive: true
+      required: [keyId, accessKeyId, secretAccessKey]
+      properties:
+        keyId: {$ref: '#/components/schemas/Uuid'}
+        accessKeyId: {type: string, minLength: 1, maxLength: 128, readOnly: true}
+        secretAccessKey: {type: string, minLength: 1, maxLength: 4096, readOnly: true, x-sensitive: true}
+      description: Только create/reveal; никогда не вкладывается в metadata, snapshot, audit или SSE
+    KeyCreated:
+      type: object
+      additionalProperties: false
+      x-sensitive: true
+      required: [key, sensitive]
+      properties:
+        key: {$ref: '#/components/schemas/Key'}
+        sensitive: {$ref: '#/components/schemas/KeySecret'}
+    ImportedKeyPair:
+      type: object
+      additionalProperties: false
+      writeOnly: true
+      required: [accessKeyId, secretAccessKey]
+      properties:
+        accessKeyId: {type: string, minLength: 1, maxLength: 128, writeOnly: true}
+        secretAccessKey: {type: string, minLength: 1, maxLength: 4096, writeOnly: true, format: password}
+    Credential:
+      type: object
+      additionalProperties: false
+      required: [id, name, revision, generation, applyState, clientPrincipalId, sourceIds, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        generation: {$ref: '#/components/schemas/DecimalUint64'}
+        appliedGeneration: {$ref: '#/components/schemas/DecimalUint64'}
+        applyState: {$ref: '#/components/schemas/ApplyState'}
+        clientPrincipalId:
+          oneOf:
+            - {$ref: '#/components/schemas/Uuid'}
+            - {type: 'null'}
+          description: Явный S3 client alias с bucket grants принципала; null означает только backend use
+        sourceIds:
+          type: array
+          maxItems: 1000
+          uniqueItems: true
+          description: Зависимые источники видны только full_access через credentials endpoint
+          items: {$ref: '#/components/schemas/Uuid'}
+        createdAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+      description: Только full_access metadata; без key pair/ciphertext/мастер-ключа
+    CredentialCreate:
+      type: object
+      additionalProperties: false
+      required: [name, keyPair]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        keyPair: {$ref: '#/components/schemas/ImportedKeyPair'}
+        clientPrincipalId:
+          oneOf:
+            - {$ref: '#/components/schemas/Uuid'}
+            - {type: 'null'}
+          default: null
+    CredentialPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        keyPair: {$ref: '#/components/schemas/ImportedKeyPair'}
+        clientPrincipalId:
+          oneOf:
+            - {$ref: '#/components/schemas/Uuid'}
+            - {type: 'null'}
+    CredentialSecret:
+      type: object
+      additionalProperties: false
+      x-sensitive: true
+      required: [credentialId, generation, accessKeyId, secretAccessKey]
+      properties:
+        credentialId: {$ref: '#/components/schemas/Uuid'}
+        generation: {$ref: '#/components/schemas/DecimalUint64'}
+        accessKeyId: {type: string, minLength: 1, maxLength: 128, readOnly: true}
+        secretAccessKey: {type: string, minLength: 1, maxLength: 4096, readOnly: true, x-sensitive: true}
+      description: Explicit reveal согласованного material и generation под backend credential lock; pending/applied различаются metadata
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, login, displayName, role, enabled, revision, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        login: {type: string, minLength: 1, maxLength: 128}
+        displayName: {$ref: '#/components/schemas/DisplayName'}
+        role: {$ref: '#/components/schemas/Role'}
+        enabled: {type: boolean}
+        revision: {$ref: '#/components/schemas/Revision'}
+        createdAt: {$ref: '#/components/schemas/UtcTimestamp'}
+      description: Stable UUID отдельного UI-пользователя; password/hash/сессий и OIDC endpoints в DTO нет
+    UserCreate:
+      type: object
+      additionalProperties: false
+      required: [login, displayName, role, password]
+      properties:
+        login: {type: string, minLength: 1, maxLength: 128}
+        displayName: {$ref: '#/components/schemas/DisplayName'}
+        role: {$ref: '#/components/schemas/Role'}
+        enabled: {type: boolean, default: true}
+        password: {$ref: '#/components/schemas/NewPassword'}
+    UserPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        login: {type: string, minLength: 1, maxLength: 128}
+        displayName: {$ref: '#/components/schemas/DisplayName'}
+        role: {$ref: '#/components/schemas/Role'}
+        enabled: {type: boolean}
+    ClientAuthMode:
+      type: string
+      enum: [own_only, provider_only, both]
+      default: own_only
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [revision, clientAuthMode]
+      properties:
+        revision: {$ref: '#/components/schemas/Revision'}
+        clientAuthMode: {$ref: '#/components/schemas/ClientAuthMode'}
+    SettingsPatch:
+      type: object
+      additionalProperties: false
+      required: [clientAuthMode]
+      properties:
+        clientAuthMode: {$ref: '#/components/schemas/ClientAuthMode'}
+    Readiness:
+      type: string
+      enum: [ready, degraded, blocked]
+    ClockStatus:
+      type: object
+      additionalProperties: false
+      required: [warning]
+      properties:
+        warning: {type: boolean}
+        observedSkewMilliseconds: {$ref: '#/components/schemas/DecimalUint64'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+      description: Предупреждение не блокирует локальную работу. В P11 определяется известный remote HLC более чем на5s впереди UTC; это не измерение NTP-смещения или отрицательного дрейфа. Точное observedSkewMilliseconds не придумывается.
+    ReplicationStatus:
+      type: object
+      additionalProperties: false
+      required: [mode, pendingOperations, pendingBytes, manualReviewRequired]
+      properties:
+        mode: {$ref: '#/components/schemas/SiteMode'}
+        pendingOperations: {$ref: '#/components/schemas/DecimalUint64'}
+        pendingBytes: {$ref: '#/components/schemas/DecimalUint64'}
+        pendingConflicts: {$ref: '#/components/schemas/DecimalUint64'}
+        countsLowerBound: {type: boolean, description: Ограниченный срез очереди. При true счётчики показывают нижнюю границу}
+        manualReviewRequired: {type: boolean}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+        publishedThrough: {$ref: '#/components/schemas/DecimalUint64'}
+        peers:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/PeerFrontier'}
+        convergence: {$ref: '#/components/schemas/ConvergenceStatus'}
+      description: В P11 pendingOperations/pendingBytes описывают ожидающие применения metadata-события peer-журнала; это не число/объём S3-объектов и не гарантия глобальной актуальности.
+    ConvergenceStatus:
+      type: object
+      additionalProperties: false
+      required: [selected, settled, materializing, countsLowerBound, countLimit, blockedControl, policyBarriers]
+      properties:
+        selected: {$ref: '#/components/schemas/DecimalUint64'}
+        settled: {$ref: '#/components/schemas/DecimalUint64'}
+        materializing: {$ref: '#/components/schemas/DecimalUint64'}
+        countsLowerBound: {type: boolean}
+        countLimit: {type: string, const: '1000'}
+        blockedControl:
+          type: array
+          maxItems: 16
+          items:
+            type: object
+            additionalProperties: false
+            required: [siteId, actionId, code, reason]
+            properties:
+              siteId: {$ref: '#/components/schemas/Uuid'}
+              actionId: {$ref: '#/components/schemas/Uuid'}
+              code: {type: [string, 'null'], maxLength: 128}
+              reason: {$ref: '#/components/schemas/SafeReason'}
+        policyBarriers:
+          type: array
+          maxItems: 16
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, bucketId, state, code]
+            properties:
+              id: {$ref: '#/components/schemas/Uuid'}
+              bucketId: {$ref: '#/components/schemas/Uuid'}
+              state: {type: string, enum: [preparing, applying]}
+              code: {type: [string, 'null'], maxLength: 128}
+      description: |
+        Bounded metadata counts, без сканирования каталога объектов. selected —
+        известные не superseded решения, settled — их подтверждённая часть,
+        materializing — незавершённые physical jobs. Значения ограничены1000;
+        countsLowerBound означает, что хотя бы одно число является нижней границей.
+        applied peer prefix не означает physical convergence.
+    MultipartHandoffRequest:
+      type: object
+      additionalProperties: false
+      required: [targetSiteId, reason]
+      properties:
+        targetSiteId: {$ref: '#/components/schemas/Uuid'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    MultipartOwnership:
+      type: object
+      additionalProperties: false
+      required: [id, bucketId, ownerSiteId, ownerEpoch, dispatchClosed, state, revision]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        bucketId: {$ref: '#/components/schemas/Uuid'}
+        ownerSiteId: {$ref: '#/components/schemas/Uuid'}
+        ownerEpoch: {$ref: '#/components/schemas/DecimalUint64'}
+        dispatchClosed: {type: boolean}
+        state: {type: string, enum: [creating, open, paused, completing, completed, aborting, aborted]}
+        revision: {$ref: '#/components/schemas/Revision'}
+        handoff:
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [id, targetSiteId, state, reason]
+              properties:
+                id: {$ref: '#/components/schemas/Uuid'}
+                targetSiteId: {$ref: '#/components/schemas/Uuid'}
+                state: {type: string, enum: [draining, granted, accepted]}
+                reason: {type: [string, 'null'], maxLength: 128}
+    Status:
+      type: object
+      additionalProperties: false
+      required: [siteId, revision, observedAt, readiness, localStore, primarySiteId, stale, clock, replication]
+      properties:
+        siteId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        observedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        readiness: {$ref: '#/components/schemas/Readiness'}
+        localStore: {type: string, enum: [healthy, degraded, unavailable]}
+        primarySiteId:
+          oneOf:
+            - {$ref: '#/components/schemas/Uuid'}
+            - {type: 'null'}
+        stale: {type: boolean, description: "Локальная оценка свежести UI, не обещание глобальной актуальности под partition"}
+        clock: {$ref: '#/components/schemas/ClockStatus'}
+        replication: {$ref: '#/components/schemas/ReplicationStatus'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+    OverviewAttention:
+      type: object
+      additionalProperties: false
+      required: [siteId, observedAt, items, hasMore]
+      properties:
+        siteId: {$ref: '#/components/schemas/Uuid'}
+        observedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        items:
+          type: array
+          maxItems: 24
+          items: {$ref: '#/components/schemas/OverviewAttentionItem'}
+        hasMore: {type: boolean}
+    OverviewAttentionItem:
+      type: object
+      additionalProperties: false
+      required: [resourceType, resourceId, label, severity, code]
+      properties:
+        resourceType: {type: string, enum: [source, site, operation]}
+        resourceId: {$ref: '#/components/schemas/Uuid'}
+        label: {type: string, minLength: 1, maxLength: 128, description: Имя ресурса или публичный тип операции}
+        severity: {type: string, enum: [action_required, degraded]}
+        code:
+          type: string
+          enum: [SlowDown, SourceUnavailable, SourceCleanupRequired, ManualRejoinRequired, SiteDisconnected, OperationBlocked, OperationFailed, OperationPartial, OperationRetryPending]
+        observedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        retryNotBefore: {$ref: '#/components/schemas/UtcTimestamp'}
+    OperationState:
+      type: string
+      enum: [pending, running, succeeded, partial, blocked, failed]
+    OperationProgress:
+      type: object
+      additionalProperties: false
+      required: [phase, completedCount, completedBytes, cleanupState]
+      properties:
+        phase: {type: string, enum: [accepted, probing, admission, applying, reconciling, catchup, cleanup, completed, waiting, queued, prepare, offer, export, transfer, verify, overlay, switch, reconcile, checkpoint, complete, blocked, failed]}
+        completedCount: {$ref: '#/components/schemas/DecimalUint64'}
+        totalCount: {$ref: '#/components/schemas/DecimalUint64'}
+        completedBytes: {$ref: '#/components/schemas/DecimalUint64'}
+        totalBytes: {$ref: '#/components/schemas/DecimalUint64'}
+        cleanupState: {type: string, enum: [not_needed, pending, running, complete, blocked]}
+      description: Агрегаты ограниченного обновления; отсутствие total означает неизвестный объём, а не ноль
+    SafeResourceRef:
+      type: object
+      additionalProperties: false
+      required: [resourceType, resourceId]
+      properties:
+        resourceType: {type: string, enum: [bucket, source, site, operation, capability]}
+        resourceId: {$ref: '#/components/schemas/Uuid'}
+    Operation:
+      type: object
+      additionalProperties: false
+      required: [id, kind, state, revision, progress, targets, createdAt, updatedAt]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        kind:
+          type: string
+          enum: [source_create, source_update, source_diagnostics, source_attach, source_detach, source_reconcile, binding_update, bucket_policy_apply, site_primary, site_rejoin, credential_update, multipart_handoff, snapshot_export, journal_export, rejoin_journal, rejoin_snapshot, bootstrap, replacement, s3_preview, s3_apply, compaction]
+        state: {$ref: '#/components/schemas/OperationState'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        progress: {$ref: '#/components/schemas/OperationProgress'}
+        targets:
+          type: array
+          maxItems: 1000
+          description: Только безопасные ресурсы; ни credential/key/user refs, ни их request body
+          items: {$ref: '#/components/schemas/SafeResourceRef'}
+        desiredRevision: {$ref: '#/components/schemas/Revision'}
+        appliedRevision: {$ref: '#/components/schemas/Revision'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+        retryNotBefore: {$ref: '#/components/schemas/UtcTimestamp'}
+        details:
+          type: array
+          maxItems: 256
+          items: {$ref: '#/components/schemas/ErrorDetail'}
+        createdAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        updatedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+    NextCursor:
+      oneOf:
+        - {$ref: '#/components/schemas/OpaqueCursor'}
+        - {type: 'null'}
+      description: null означает конец страницы; неполная коллекция всегда содержит продолжение
+    SitePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/Site'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    BucketPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/Bucket'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    SourcePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/Source'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    BindingPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision, bucketRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/SourceBinding'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+        bucketRevision: {$ref: '#/components/schemas/Revision'}
+    PrincipalPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/Principal'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    KeyPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/Key'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    CredentialPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/Credential'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    UserPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/User'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    OperationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/Operation'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    CapabilitySummaryPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/CapabilitySummary'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+    SafeCollectionRevision:
+      type: object
+      additionalProperties: false
+      required: [collection, revision]
+      properties:
+        collection: {type: string, enum: [status, settings, buckets, sites, sources, operations, capabilities]}
+        revision: {$ref: '#/components/schemas/Revision'}
+    Snapshot:
+      type: object
+      additionalProperties: false
+      required: [generatedAt, eventCursor, status, settings, buckets, sites, sources, operations, capabilities, resourceRevisions]
+      properties:
+        generatedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        eventCursor: {$ref: '#/components/schemas/OpaqueCursor'}
+        status: {$ref: '#/components/schemas/Status'}
+        settings: {$ref: '#/components/schemas/Settings'}
+        buckets: {$ref: '#/components/schemas/BucketPage'}
+        sites: {$ref: '#/components/schemas/SitePage'}
+        sources: {$ref: '#/components/schemas/SourcePage'}
+        operations: {$ref: '#/components/schemas/OperationPage'}
+        capabilities: {$ref: '#/components/schemas/CapabilitySummaryPage'}
+        resourceRevisions:
+          type: array
+          minItems: 7
+          maxItems: 7
+          description: Поколения семи безопасных коллекций, не каталог object revisions
+          items: {$ref: '#/components/schemas/SafeCollectionRevision'}
+      description: Первая согласованная страница каждой коллекции; последующие страницы привязаны к её generation/cursor
+    EventResourceType:
+      type: string
+      enum: [status, settings, bucket, source, site, operation, capability, principal, key, credential, user, audit, session]
+    EventResourceRef:
+      type: object
+      additionalProperties: false
+      required: [resourceType]
+      properties:
+        resourceType: {$ref: '#/components/schemas/EventResourceType'}
+        resourceId: {$ref: '#/components/schemas/Uuid'}
+      description: Для full-only principal/key/credential/user/audit ссылка передаётся только full_access, включая replay
+    ReadOnlyResourceRef:
+      type: object
+      additionalProperties: false
+      required: [resourceType]
+      properties:
+        resourceType: {type: string, enum: [status, settings, bucket, source, site, operation, capability, session]}
+        resourceId: {$ref: '#/components/schemas/Uuid'}
+    StatusEventData:
+      type: object
+      additionalProperties: false
+      required: [readiness, siteMode, stale, observedAt]
+      properties:
+        readiness: {$ref: '#/components/schemas/Readiness'}
+        siteMode: {$ref: '#/components/schemas/SiteMode'}
+        stale: {type: boolean}
+        observedAt: {$ref: '#/components/schemas/UtcTimestamp'}
+      description: Безопасный агрегат; подробности UI перечитывает по REST
+    InvalidationData:
+      type: object
+      additionalProperties: false
+      required: [resource, reason]
+      properties:
+        resource: {$ref: '#/components/schemas/EventResourceRef'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+        reason: {type: string, enum: [created, updated, deleted, rights_changed, batch]}
+      description: Инвалидация ссылки/коллекции; не старый полный DTO для записи поверх snapshot
+    ReadOnlyInvalidationData:
+      type: object
+      additionalProperties: false
+      required: [resource, reason]
+      properties:
+        resource: {$ref: '#/components/schemas/ReadOnlyResourceRef'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}
+        reason: {type: string, enum: [created, updated, deleted, rights_changed, batch]}
+    ProgressEventData:
+      type: object
+      additionalProperties: false
+      required: [operationId, revision, state, progress]
+      properties:
+        operationId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        state: {$ref: '#/components/schemas/OperationState'}
+        progress: {$ref: '#/components/schemas/OperationProgress'}
+    AuthChangedData:
+      type: object
+      additionalProperties: false
+      required: [reason, action]
+      properties:
+        reason: {type: string, enum: [session_revoked, role_changed, password_changed, expired]}
+        action: {type: string, enum: [reauthenticate, refresh_session]}
+      description: Только собственная сессия; ни token/CSRF, ни список users/sessions
+    ResyncRequiredData:
+      type: object
+      additionalProperties: false
+      required: [reason, action]
+      properties:
+        reason: {type: string, enum: [expired_cursor, epoch_changed, authorization_changed, slow_consumer, gap, wrong_site]}
+        action: {type: string, const: fetch_snapshot}
+    StatusEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, schemaVersion, kind, resourceType, data]
+      properties:
+        eventId: {$ref: '#/components/schemas/OpaqueCursor'}
+        schemaVersion: {type: integer, const: 1}
+        kind: {type: string, const: status}
+        resourceType: {type: string, const: status}
+        revision: {$ref: '#/components/schemas/Revision'}
+        data: {$ref: '#/components/schemas/StatusEventData'}
+    InvalidationEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, schemaVersion, kind, resourceType, data]
+      properties:
+        eventId: {$ref: '#/components/schemas/OpaqueCursor'}
+        schemaVersion: {type: integer, const: 1}
+        kind: {type: string, const: invalidation}
+        resourceType: {$ref: '#/components/schemas/EventResourceType'}
+        resourceId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        data: {$ref: '#/components/schemas/InvalidationData'}
+    ReadOnlyInvalidationEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, schemaVersion, kind, resourceType, data]
+      properties:
+        eventId: {$ref: '#/components/schemas/OpaqueCursor'}
+        schemaVersion: {type: integer, const: 1}
+        kind: {type: string, const: invalidation}
+        resourceType: {type: string, enum: [status, settings, bucket, source, site, operation, capability, session]}
+        resourceId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        data: {$ref: '#/components/schemas/ReadOnlyInvalidationData'}
+    ProgressEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, schemaVersion, kind, resourceType, resourceId, revision, data]
+      properties:
+        eventId: {$ref: '#/components/schemas/OpaqueCursor'}
+        schemaVersion: {type: integer, const: 1}
+        kind: {type: string, const: progress}
+        resourceType: {type: string, const: operation}
+        resourceId: {$ref: '#/components/schemas/Uuid'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        data: {$ref: '#/components/schemas/ProgressEventData'}
+    AuthChangedEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, schemaVersion, kind, resourceType, data]
+      properties:
+        eventId: {$ref: '#/components/schemas/OpaqueCursor'}
+        schemaVersion: {type: integer, const: 1}
+        kind: {type: string, const: auth_changed}
+        resourceType: {type: string, const: session}
+        data: {$ref: '#/components/schemas/AuthChangedData'}
+    ResyncRequiredEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, schemaVersion, kind, resourceType, data]
+      properties:
+        eventId: {$ref: '#/components/schemas/OpaqueCursor'}
+        schemaVersion: {type: integer, const: 1}
+        kind: {type: string, const: resync_required}
+        resourceType: {type: string, const: status}
+        data: {$ref: '#/components/schemas/ResyncRequiredData'}
+    EventEnvelope:
+      oneOf:
+        - {$ref: '#/components/schemas/StatusEvent'}
+        - {$ref: '#/components/schemas/InvalidationEvent'}
+        - {$ref: '#/components/schemas/ProgressEvent'}
+        - {$ref: '#/components/schemas/AuthChangedEvent'}
+        - {$ref: '#/components/schemas/ResyncRequiredEvent'}
+      discriminator:
+        propertyName: kind
+        mapping:
+          status: '#/components/schemas/StatusEvent'
+          invalidation: '#/components/schemas/InvalidationEvent'
+          progress: '#/components/schemas/ProgressEvent'
+          auth_changed: '#/components/schemas/AuthChangedEvent'
+          resync_required: '#/components/schemas/ResyncRequiredEvent'
+      description: Typed JSON data SSE frame; envelope/data resource refs и revisions обязаны совпадать
+    ReadOnlyEventEnvelope:
+      oneOf:
+        - {$ref: '#/components/schemas/StatusEvent'}
+        - {$ref: '#/components/schemas/ReadOnlyInvalidationEvent'}
+        - {$ref: '#/components/schemas/ProgressEvent'}
+        - {$ref: '#/components/schemas/AuthChangedEvent'}
+        - {$ref: '#/components/schemas/ResyncRequiredEvent'}
+      discriminator:
+        propertyName: kind
+        mapping:
+          status: '#/components/schemas/StatusEvent'
+          invalidation: '#/components/schemas/ReadOnlyInvalidationEvent'
+          progress: '#/components/schemas/ProgressEvent'
+          auth_changed: '#/components/schemas/AuthChangedEvent'
+          resync_required: '#/components/schemas/ResyncRequiredEvent'
+      description: Серверная проекция read_only, включая backlog/replay; full-only resource refs недопустимы
+    AuditRecord:
+      type: object
+      additionalProperties: false
+      required: [id, occurredAt, action, outcome]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        occurredAt: {$ref: '#/components/schemas/UtcTimestamp'}
+        actorUserId: {$ref: '#/components/schemas/Uuid'}
+        action:
+          type: string
+          enum: [login, logout, password_change, site_create, site_update, primary_assign, rejoin_choose, bucket_create, bucket_update, bucket_delete, policy_update, source_create, source_update, source_attach, source_detach, source_diagnostics, source_reconcile, binding_update, principal_create, principal_update, principal_delete, key_create, key_update, key_revoke, key_reveal, credential_import, credential_update, credential_delete, credential_reveal, user_create, user_update, password_reset, settings_update, snapshot_export, compaction, replacement, s3_preview, s3_apply, s3_resolve, multipart_handoff, recovery_event, operation_result, management_action]
+        outcome: {type: string, enum: [accepted, succeeded, failed, denied]}
+        resource: {$ref: '#/components/schemas/EventResourceRef'}
+        operationId: {$ref: '#/components/schemas/Uuid'}
+        requestId: {$ref: '#/components/schemas/Uuid'}
+        reason: {$ref: '#/components/schemas/SafeReason'}
+      description: Без raw body, diff с secret, key values, hashes, CSRF, session tokens или signed URLs
+    AuditPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, collectionRevision]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/AuditRecord'}
+        nextCursor: {$ref: '#/components/schemas/NextCursor'}
+        collectionRevision: {$ref: '#/components/schemas/Revision'}

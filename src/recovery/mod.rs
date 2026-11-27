@@ -1,0 +1,24 @@
+//! Metadata recovery, separate from the foreground object path.
+pub mod bootstrap;
+mod catchup;
+mod checkpoint;
+pub mod compaction;
+mod decision;
+pub mod frontier;
+pub mod join;
+pub(crate) mod journal_grant;
+mod journal_rejoin;
+pub mod merge;
+pub mod operations;
+pub mod overlay;
+pub mod peer_control;
+pub(crate) mod permit;
+mod prepare;
+mod reconcile;
+pub mod reconstruction;
+mod renew;
+mod replacement;
+mod schedule;
+pub mod snapshot;
+mod transfer;
+pub mod worker;

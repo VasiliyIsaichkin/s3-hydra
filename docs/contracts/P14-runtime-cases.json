@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "targets": [
+    {"target":"s14_management","profile":"geo","required":[
+      "p14_route_contract_is_explicit",
+      "p14_management_preconditions_and_audit",
+      "p14_management_idempotency_replay",
+      "topology::p14_site_metadata_stays_outside_the_runtime_roster",
+      "topology::p14_bucket_config_delete_leaves_catalog_and_closes_new_intents",
+      "topology::p14_detach_preserves_active_primary_and_last_confirmed_copy",
+      "topology::p14_peer_retirement_waits_for_local_repair_obligations",
+      "views::p14_safe_operations_and_capability_pages",
+      "views::p14_collection_cursor_survives_telemetry_and_denies_other_scopes"
+    ]},
+    {"target":"s14_sse","profile":"geo","required":[
+      "p14_snapshot_feed_boundary",
+      "p14_feed_restart_retention_and_projection_epoch",
+      "p14_stream_rechecks_authorization_and_budget"
+    ]},
+    {"target":"s12_autonomy","profile":"geo","required":[
+      "control::p12_last_admin_conflict_preserves_primary_action",
+      "control::p12_equal_foreign_auth_counter_still_invalidates_sessions"
+    ]},
+    {"target":"s13_recovery","profile":"geo","required":[
+      "api::p13_management_lock_does_not_invert_the_projection_switch_fence",
+      "api::p13_recovery_management_enforces_roles_csrf_etag_and_idempotency",
+      "merge::p13_snapshot_merge_uses_semantics_and_preserves_a_later_local_revocation"
+    ]},
+    {"target":"s03_security","profile":"site","required":[
+      "key_lifecycle_grant_intersection_audit_and_rotation_real_pg",
+      "session_expiry_password_revocation_roles_and_shared_ip_limits"
+    ]},
+    {"target":"s09_observation","profile":"site","required":[
+      "t09_binding_primary_is_explicit_atomic_and_idempotent",
+      "t09_binding_modes_manual_scan_roles_and_validation"
+    ]},
+    {"target":"s10_multiinstance","profile":"site","required":["resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure"]}
+  ],
+  "http": [
+    "HTTP:cookie_and_role",
+    "HTTP:preconditions_and_replay",
+    "HTTP:safe_audit",
+    "HTTP:registered_site_and_peer_guard",
+    "HTTP:operation_location",
+    "HTTP:scoped_pagination",
+    "HTTP:consistent_snapshot",
+    "HTTP:observed_slowdown",
+    "HTTP:primary_detach_and_native_bytes",
+    "HTTP:invalid_and_wrong_site_cursors",
+    "HTTP:snapshot_to_replay",
+    "HTTP:cross_instance_resume",
+    "HTTP:full_only_replay_filter",
+    "HTTP:role_change_and_revoke",
+    "HTTP:stream_limit_heartbeat_and_drain"
+  ],
+  "guards": [
+    "GUARD:UPGRADE_110",
+    "GUARD:APPLIED_MIGRATIONS_AND_RUNTIME_ROLE",
+    "GUARD:CANARIES",
+    "GUARD:SOURCE_STABILITY",
+    "GUARD:BINARY_STABILITY",
+    "GUARD:STATIC",
+    "GUARD:CLEANUP"
+  ]
+}

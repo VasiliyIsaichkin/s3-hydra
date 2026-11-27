@@ -1,0 +1,9 @@
+{
+	"name": "s3-hydra-client-compatibility",
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"@aws-sdk/client-s3": "3.1178.0",
+		"@aws-sdk/s3-request-presigner": "3.1178.0"
+	}
+}

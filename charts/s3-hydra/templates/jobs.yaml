@@ -1,0 +1,46 @@
+{{- $name := include "s3-hydra.fullname" . }}
+{{- $jobs := list
+    (dict "values" .Values.migration "name" "migrate" "role" "migration" "command" "migrate" "weight" -10)
+    (dict "values" .Values.bootstrapAdmin "name" "bootstrap" "role" "bootstrap-admin" "command" "bootstrap-admin" "weight" -5) }}
+{{- range $job := $jobs }}
+  {{- if $job.values.enabled }}
+    {{- $jobName := printf "%s-%s" $name $job.name }}
+    {{- $workload := dict "root" $ "workload" $job.values "configName" $jobName "command" $job.command }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $jobName }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{ include "s3-hydra.labels" $ | nindent 4 }}
+  annotations: {{ include "s3-hydra.hook" (dict "root" $ "weight" -20) | nindent 4 }}
+data:
+  config.json: |
+    {{- include "s3-hydra.jsonConfig" (dict "root" $ "runtime" false) | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $jobName }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{ include "s3-hydra.labels" $ | nindent 4 }}
+  annotations: {{ include "s3-hydra.hook" (dict "root" $ "weight" $job.weight) | nindent 4 }}
+spec:
+  activeDeadlineSeconds: {{ $job.values.activeDeadlineSeconds }}
+  backoffLimit: {{ $job.values.backoffLimit }}
+  template:
+    metadata:
+      labels:
+        {{- include "s3-hydra.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $job.role }}
+      {{- with $job.values.podAnnotations }}
+      annotations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      {{- include "s3-hydra.podSpec" $workload | nindent 6 }}
+      containers:
+        - {{ include "s3-hydra.container" $workload | nindent 10 | trim }}
+          resources: {{ toYaml $.Values.jobResources | nindent 12 }}
+  {{- end }}
+{{- end }}

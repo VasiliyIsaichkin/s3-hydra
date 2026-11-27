@@ -1,0 +1,51 @@
+{{- define "s3-hydra.egress" -}}
+{{- $dns := list -}}
+{{- with .root.Values.networkPolicy.dnsPeers -}}
+  {{- $dns = list (dict "to" . "ports" (list (dict "port" 53 "protocol" "UDP") (dict "port" 53 "protocol" "TCP"))) -}}
+{{- end -}}
+{{- toYaml (concat $dns .rules) -}}
+{{- end -}}
+
+{{- if .Values.networkPolicy.enabled }}
+{{- if .Values.runtime.enabled }}
+{{- $ingress := list }}
+{{- range $name, $peers := .Values.networkPolicy.ingress }}
+  {{- if and $peers (or (ne $name "peer") $.Values.peer.enabled) }}
+    {{- $ingress = append $ingress (dict "from" $peers "ports" (list (dict "port" (index $.Values.ports $name) "protocol" "TCP"))) }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "s3-hydra.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "s3-hydra.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{ include "s3-hydra.runtimeSelector" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress: {{ toYaml $ingress | nindent 4 }}
+  egress: {{ include "s3-hydra.egress" (dict "root" . "rules" .Values.networkPolicy.egress) | nindent 4 }}
+{{- end }}
+{{- if or .Values.migration.enabled .Values.bootstrapAdmin.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "s3-hydra.fullname" . }}-jobs
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "s3-hydra.labels" . | nindent 4 }}
+  annotations: {{ include "s3-hydra.hook" (dict "root" . "weight" -30) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{ include "s3-hydra.releaseLabels" . | nindent 6 }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [migration, bootstrap-admin]
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: {{ include "s3-hydra.egress" (dict "root" . "rules" .Values.networkPolicy.jobsEgress) | nindent 4 }}
+{{- end }}
+{{- end }}

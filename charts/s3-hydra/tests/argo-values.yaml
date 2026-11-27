@@ -1,0 +1,83 @@
+database:
+  ca:
+    secretName: example-postgres-ca
+    key: root.pem
+
+runtime:
+  serviceAccountName: example-runtime
+  automountServiceAccountToken: true
+  podAnnotations:
+    example.invalid/inject: "true"
+  env:
+    - name: HYDRA_DATABASE_DSN
+      value: vault:example/runtime#dsn
+    - name: HYDRA_MASTER_KEYRING
+      value: vault:example/runtime#keyring
+  extraVolumes:
+    - name: source-ca
+      configMap:
+        name: example-source-ca
+  extraVolumeMounts:
+    - name: source-ca
+      mountPath: /etc/example-source
+      readOnly: true
+sources:
+  tlsTrustProfiles:
+    - endpointOrigin: https://objects.example.invalid
+      caCertPath: /etc/example-source/ca.crt
+
+migration:
+  hook: argo
+  serviceAccountName: example-migration
+  podAnnotations:
+    example.invalid/inject: "true"
+  env:
+    - name: HYDRA_MIGRATION_DSN
+      value: vault:example/migration#dsn
+
+bootstrapAdmin:
+  enabled: true
+  serviceAccountName: example-bootstrap
+  automountServiceAccountToken: true
+  podAnnotations:
+    example.invalid/inject: "true"
+  env:
+    - name: HYDRA_DATABASE_DSN
+      value: vault:example/runtime#dsn
+    - name: HYDRA_MASTER_KEYRING
+      value: vault:example/runtime#keyring
+    - name: HYDRA_BOOTSTRAP_LOGIN
+      value: vault:example/bootstrap#login
+    - name: HYDRA_BOOTSTRAP_PASSWORD
+      value: vault:example/bootstrap#password
+
+peer:
+  enabled: true
+  tlsSecretName: example-peer-tls
+  initialPrimarySiteId: "4a10df2b-f02f-4560-99a0-712573328f23"
+  sites:
+    - id: "4a10df2b-f02f-4560-99a0-712573328f23"
+      name: Example site
+      endpoint: https://peer.hydra.example.invalid
+
+ingress:
+  s3:
+    enabled: true
+    className: test-controller
+    host: gateway.hydra.example.invalid
+    tlsSecretName: example-s3-tls
+    annotations:
+      example.invalid/buffering: "off"
+  management:
+    enabled: true
+    className: test-controller
+    host: admin.hydra.example.invalid
+    tlsSecretName: example-admin-tls
+    annotations:
+      example.invalid/sse: "true"
+
+networkPolicy:
+  ingress:
+    peer:
+      - ipBlock:
+          cidr: 192.0.2.0/24

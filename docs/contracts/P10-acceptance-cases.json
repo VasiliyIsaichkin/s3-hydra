@@ -1,0 +1,2263 @@
+{
+  "schemaVersion": 2,
+  "rust": {
+    "M0": {
+      "required": [
+        "objects::budget::tests::counters_include_both_pools_and_survive_release",
+        "sources::backpressure::pending::tests::refresh_does_not_write_the_same_successfully_persisted_feedback_twice",
+        "sources::backpressure::pending::tests::newer_feedback_survives_old_completion_and_failed_save_stays_pending",
+        "objects::checksum::tests::all_ten_empty_vectors_and_wire_fields_are_exact",
+        "objects::checksum::tests::checksum_contract_rejects_unsupported_kind_and_malformed_part_digest",
+        "objects::checksum::tests::composite_uses_binary_digests_and_does_not_hash_part_count",
+        "objects::checksum::tests::crc_full_object_is_combined_before_publication_including_empty_tail",
+        "objects::repair_retry::tests::provider_hints_are_bounded_and_date_relative",
+        "password::tests::cpu_budget_holds_two_workers_and_rejects_excess_without_queue",
+        "canonical_generated_proto_preserves_integer_and_byte_fields",
+        "protobuf_codegen_omits_markdown_source_info",
+        "missing_env_is_checked_without_printing_values",
+        "parses_typed_config_and_keeps_bootstrap_env_command_scoped",
+        "rejects_inline_secrets_unknown_fields_and_disabled_tls",
+        "rejects_invalid_and_duplicate_ids",
+        "rejects_nonloopback_conflicting_and_zero_listeners",
+        "rejects_unscoped_or_insecure_source_tls_trust",
+        "rejects_zero_concurrency_and_impossible_memory_budgets",
+        "rejects_zero_unitless_negative_and_overflow_durations",
+        "runtime::cli_exposes_only_explicit_foundation_commands",
+        "runtime::invalid_state_configuration_and_bootstrap_are_safe_errors",
+        "runtime::operations_liveness_does_not_claim_s3_or_management_readiness",
+        "runtime::serve_rejects_invalid_pg_without_leaking_credentials",
+        "t05_frontend_region_and_domains_are_explicit_validated_config",
+        "vendored_protoc_rejects_bad_tags_and_unknown_types",
+        "lab_runner_contracts_and_fault_controls_pass",
+        "a_storage::a_fresh_repeat_upgrade_and_ledger_drift",
+        "a_storage::collision_with_existing_accelerator_never_merges_full_keys",
+        "a_storage::exact_keys_collision_native_null_and_metadata_atomicity",
+        "a_storage::outbox_commit_reorder_prefix_duplicate_and_rollback",
+        "a_storage::runtime_role_cannot_ddl_escalate_or_modify_ledger",
+        "a_storage::tls_rejects_wrong_ca_wrong_hostname_even_with_dsn_opt_out",
+        "concurrency::first_use_and_admission_share_guard_in_both_orders",
+        "concurrency::jobs_skip_locked_two_owners_retry_and_reclaim",
+        "concurrency::per_key_competitors_expiry_rejects_old_owner_and_renewal",
+        "crashes::hard_crash_at_durable_boundaries",
+        "crashes::lost_pg_commit_reply_is_unknown_then_resolved_by_immutable_id",
+        "failures::admission_locks_credential_generation_even_without_requirements",
+        "failures::final_lease_check_after_wait_rejects_expired_transaction",
+        "failures::guard_error_cannot_commit_partial_first_use_or_admission",
+        "failures::metadata_outbox_failure_rolls_back_revision_jobs_and_head",
+        "failures::serve_real_runtime_pg_management_ready_s3_bound_and_clean_shutdown",
+        "guard_overlap::overlapping_guard_error_cannot_be_cleared_by_successful_sibling",
+        "migrate_cli_applies_and_repeats_over_verified_tls",
+        "recovery::restart_keeps_old_pending_tombstones_and_unresolved_attempts",
+        "key_lifecycle_grant_intersection_audit_and_rotation_real_pg",
+        "session_expiry_password_revocation_roles_and_shared_ip_limits",
+        "swapped_whole_secret_references_fail_reveal_and_authorize",
+        "canonical_source_encrypted_credential_generation_and_native_fixture",
+        "final_fix::cleanup_pending_poll_retries_503_and_403_after_credential_repair",
+        "final_fix::credential_apply_multi_source_success_blocked_and_stale_cas",
+        "final_fix::levels_survive_pg_api_and_versioning_policy_requires_configuration_read",
+        "final_fix::reveal_generation_is_coherent_at_material_read_barrier",
+        "range_oracle_requires_actual_http_416_independent_of_xml_error_code",
+        "recovery::accepted_operations_recover_commit_crash_and_failed_finalize",
+        "recovery::native_copy_negative_403_reset_503_and_no_such_key_keep_four_states",
+        "recovery::pending_failure_does_not_starve_another_source_or_later_batch",
+        "recovery::versioning_change_invalidates_mode_and_returns_typed_conflicts",
+        "review::copy_negative_errors_are_not_semantic_rejection",
+        "review::pending_cleanup_blocks_patch_and_readiness_and_old_versioning_fact",
+        "tls_and_identity_are_explicit_without_ambient_credentials",
+        "objects::read_admission::tests::saturation_waits_bounded_and_releases_queue_on_cancel",
+        "objects::read_admission::tests::timeout_releases_waiter_without_increasing_active_limit",
+        "objects::native_failure::tests::controller_rejection_before_dispatch_is_distinct_from_transport_loss",
+        "objects::native_failure::tests::upstream_throttle_does_not_prove_a_mutation_was_not_applied",
+        "objects::observation::priority::tests::observer_yields_under_foreground_pressure_and_resumes_without_borrowing_slots",
+        "sources::backpressure::policy::tests::transient_feedback_never_treats_permissions_or_unsupported_as_throttle",
+        "objects::observation::priority::tests::observer_yields_before_foreground_has_acquired_pg_or_body_slots",
+        "objects::observation::priority::tests::peer_foreground_pressure_defers_idle_observer_but_expires_after_crash",
+        "observation_runtime_ceilings_and_defaults_are_validated_before_network",
+        "t10_shutdown_and_connection_budgets_are_validated_before_network"
+      ],
+      "allowedIgnored": [
+        "crashes::crash_worker"
+      ]
+    },
+    "P05": {
+      "required": [
+        "auth::t05_auth_modes_provider_alias_and_expiry_use_actual_ingress",
+        "auth::t05_auth_signed_namespace_and_grant_enforcement",
+        "catalog::t05_catalog_initial_inventory_is_service_owned_and_list_is_logical",
+        "catalog::t05_catalog_key_shapes_are_preserved_or_rejected_without_alias",
+        "mutations::t05_mutate_copy_conditions_metadata_and_durable_delete",
+        "mutations::t05_mutate_optional_fields_are_not_silently_lost",
+        "protocol::t05_protocol_independent_signatures_and_streams",
+        "publish::t05_integrity_optional_crc_is_not_silently_ignored",
+        "publish::t05_integrity_rejects_bad_md5_without_overwriting_native_object",
+        "publish::t05_publish_completed_native_copy_and_pg_receipt",
+        "publish::t05_publish_conditions_use_logical_etag_before_native_mutation",
+        "publish::t05_publish_internal_multipart_stream_keeps_exact_bytes",
+        "publish::t05_publish_mpu_requires_preservation_evidence",
+        "publish::t05_publish_requires_current_source_capability_before_dispatch",
+        "publish::t05_publish_unapplied_source_config_is_not_dispatched",
+        "publish::t05_publish_unsupported_encryption_is_not_silently_ignored",
+        "read::t05_read_logical_headers_range_and_conditions",
+        "recovery::t05_fixture_native_mpu_preserves_existing_before_and_after_abort",
+        "recovery::t05_recovery_completed_receipt_survives_kill_before_catalog_commit",
+        "recovery::t05_recovery_known_staging_upload_is_cleaned_after_process_restart",
+        "recovery::t05_recovery_readback_does_not_invent_physical_fencing",
+        "t05_auth_actual_binary_denies_unsigned_request"
+      ],
+      "allowedIgnored": []
+    },
+    "P06": {
+      "required": [
+        "backpressure::t06_fanout_all_ready_sources_can_apply_bounded_backpressure",
+        "budgets::t06_budgets_cancelled_reads_release_credits_and_background_is_separate",
+        "chains::t06_chains_obsolete_put_and_delete_jobs_do_not_override_the_latest_head",
+        "conditions::t06_conditions_degraded_if_match_uses_the_current_replica",
+        "delete::t06_delete_acks_with_one_source_and_replays_tombstone_after_restart",
+        "fanout::t06_fanout_large_starts_both_sources_and_ack_does_not_wait_for_second",
+        "fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second",
+        "fanout::t06_fanout_waits_for_first_ready_source_before_streaming",
+        "faults::t06_fault_blocked_old_job_becomes_obsolete_after_a_new_write",
+        "faults::t06_fault_foreground_denial_does_not_become_a_blind_repair_retry",
+        "faults::t06_fault_permissions_block_repair_until_new_functional_evidence",
+        "faults::t06_fault_put_permissions_block_repair_until_new_functional_evidence",
+        "fencing::t06_fencing_old_worker_cannot_rearm_attempt_after_pg_handoff",
+        "integrity::t06_integrity_bad_large_body_preserves_both_copies_and_cleans_mpu",
+        "inventory_conflict::t06_union_newer_native_candidate_wins_after_the_older_source_was_imported",
+        "inventory_race::t06_union_old_initial_inventory_does_not_replace_foreground_put_or_resurrect_delete",
+        "inventory_resume::t06_union_interrupted_page_is_replayed_without_duplicate_revisions",
+        "inventory_tie::t06_union_equal_time_different_payloads_block_without_arbitrary_source_priority",
+        "multipart_permissions::t06_fault_complete_denial_requires_new_complete_evidence_not_just_basic_io",
+        "read::t06_read_fallback_and_midstream_resume_preserve_exact_offsets",
+        "read::t06_read_head_slow_headers_fail_over_before_the_global_budget_expires",
+        "read::t06_read_slow_headers_fail_over_before_the_global_budget_expires",
+        "receipt_fallback::t06_recovery_unreachable_first_receipt_does_not_starve_a_surviving_copy",
+        "receipt_fallback::t06_receipt_setup_waits_for_pending_seed_transport",
+        "recovery::t06_recovery_down_source_is_repaired_after_restart_without_reupload",
+        "recovery::t06_recovery_large_new_key_is_repaired_with_discovered_complete_condition",
+        "recovery::t06_recovery_large_overwrite_is_repaired_after_restart_without_reupload",
+        "recovery::t06_recovery_late_receipt_is_attached_by_another_instance_after_ack",
+        "resources::t06_resources_many_keys_keep_one_job_per_missing_copy_and_recover",
+        "retry::t06_retry_after_head_throttle_is_durable_and_not_retried_early",
+        "staging::t06_recovery_expired_prepublish_grant_is_revoked_and_exact_upload_aborted",
+        "unavailable::t06_unavailable_all_sources_or_pg_never_produces_successful_ack",
+        "union::t06_union_service_imports_both_sources_and_repairs_missing_copies",
+        "union::t09_union_transient_catalog_failure_releases_unpublished_key_lease"
+      ],
+      "allowedIgnored": []
+    },
+    "P07": {
+      "required": [
+        "body_recovery::t07_concurrent_expired_body_after_process_loss_is_failed_and_its_mpus_are_aborted",
+        "body_recovery::t07_concurrent_revoked_key_cannot_finalize_a_buffered_versioned_body",
+        "body_recovery::t07_concurrent_revoked_key_cannot_finalize_a_staged_versioned_body",
+        "concurrency::t07_concurrent_if_match_is_rechecked_at_finalization",
+        "concurrency::t07_concurrent_if_none_match_is_rechecked_at_finalization",
+        "concurrency::t07_concurrent_versioned_bodies_stage_on_two_instances_before_finalization",
+        "copy_scope::t07_version_copy_selects_history_and_returns_logical_source_version",
+        "copy_scope::t07_version_head_and_copy_require_history_scope",
+        "delete_receipt::t07_delete_raw_receipt_survives_crash_before_absence_confirmation",
+        "final_controls::t07_final_mixed_batch_checks_each_items_version_scope",
+        "final_controls::t07_final_native_legal_hold_is_not_bypassed_and_deletion_resumes_after_release",
+        "final_controls::t07_final_native_retention_is_not_bypassed_and_deletion_resumes_after_expiry",
+        "history_repair::t07_version_repair_restores_each_history_payload_after_outage_and_restart",
+        "inventory_history::t07_version_inventory_default_imports_current_marker_without_old_history",
+        "inventory_history::t07_version_inventory_default_imports_current_only",
+        "inventory_history::t07_version_inventory_enabled_preserves_legacy_null_and_replicates_it",
+        "inventory_history::t07_version_inventory_history_continues_across_scan_and_apply_pages",
+        "inventory_history::t07_version_inventory_history_preserves_markers",
+        "inventory_history::t07_version_inventory_history_preserves_repeated_equal_native_versions",
+        "inventory_history::t07_version_inventory_suspended_keeps_preexisting_uuid_history",
+        "late_owner::t07_late_versioned_put_allows_current_logical_if_match",
+        "late_owner::t07_late_versioned_put_preserves_both_versions_and_native_current",
+        "late_unversioned::t07_late_aba_and_metadata_only_change_cannot_turn_readback_into_fencing",
+        "late_unversioned::t07_late_unversioned_complete_blocks_a_successor_until_the_native_receipt",
+        "late_unversioned::t07_late_unversioned_delete_blocks_a_successor_until_the_native_receipt",
+        "late_unversioned::t07_late_unversioned_put_blocks_a_successor_until_the_native_receipt",
+        "listing::t07_version_listing_paginates_with_key_and_version_markers",
+        "markers::t07_delete_versioned_marker_has_404_current_405_exact_and_native_history",
+        "mutation_controls::t07_delete_both_sources_forbidden_returns_access_denied_without_tombstone",
+        "mutation_controls::t07_delete_exact_permission_denial_blocks_only_its_replica",
+        "mutation_controls::t07_delete_permission_denial_blocks_only_its_replica",
+        "mutation_controls::t07_missing_history_never_falls_back_to_another_logical_version",
+        "null_deletes::t07_delete_never_enabled_exact_null",
+        "null_deletes::t07_delete_suspended_null_and_null_marker_reveal_enabled_history",
+        "null_versions::t07_version_never_enabled_exact_null_reads_current_without_claiming_history",
+        "null_versions::t07_version_suspended_null_replacement_preserves_enabled_history",
+        "reselection::t07_version_history_repair_reselects_native_current_and_deletes_all_its_materializations",
+        "review_null_repair::t07_review_delayed_exact_null_delete_does_not_remove_a_new_null_copy",
+        "review_races::t07_review_exact_delete_rechecks_revoke_before_dispatch",
+        "review_races::t07_review_exact_null_delete_cannot_use_a_target_replaced_before_prepare",
+        "review_races::t07_review_ordinary_delete_rechecks_revoke_before_dispatch",
+        "review_selection::t07_review_exact_delete_current_only_import_hides_but_preserves_legacy_history",
+        "review_selection::t07_review_exact_delete_reselects_the_logical_predecessor_after_reordered_materializations",
+        "review_selection::t07_review_head_deletion_moves_selection_when_target_never_reached_destination",
+        "seeded::t07_concurrent_seeded_mutation_history_has_no_resurrection",
+        "suspended_repair::t07_version_suspended_repair_does_not_replace_null_with_missing_uuid_history",
+        "t07_version_put_returns_a_logical_id_distinct_from_native_ids",
+        "version_delete::t07_delete_exact_version_and_marker_preserves_selection_and_original_time",
+        "versions::t07_version_put_requires_history_before_native_writes",
+        "versions::t07_version_read_obeys_common_history_capability_instead_of_using_only_one_source",
+        "versions::t07_version_read_selects_the_requested_logical_history_and_preserves_headers"
+      ],
+      "allowedIgnored": []
+    },
+    "P08": {
+      "required": [
+        "checksum_rejections::t08_checksum_rejects_bad_manifest_header_type_and_numbers_before_native_complete",
+        "checksums::t08_checksum_native_matrix_and_logical_receipt_survive_repair",
+        "completion::t08_complete_two_parts_exact_bytes_metadata_and_same_manifest_retry",
+        "completion_faults::t08_complete_corrupted_xml_keeps_unknown_publication_fenced",
+        "completion_faults::t08_complete_embedded_http200_error_is_not_an_ack",
+        "completion_faults::t08_complete_lost_reply_after_commit_never_blindly_replays",
+        "completion_parallel::t08_complete_fast_anchor_does_not_wait_for_optional_listparts",
+        "completion_races::t08_complete_abort_orders_and_two_completes_are_serialized",
+        "completion_races::t08_expired_verifier_cannot_finalize_after_token_takeover",
+        "completion_recovery::t08_complete_known_rejection_releases_the_session_for_abort",
+        "completion_recovery::t08_complete_native_receipt_recovers_after_both_processes_die_before_verification",
+        "completion_sources::t08_complete_cleans_quarantined_native_sessions_too",
+        "completion_sources::t08_complete_subset_uses_a_source_without_all_unselected_parts",
+        "completion_validation::t08_complete_rejects_invalid_manifests_conditions_and_unselected_xml_checksums",
+        "copy_scope::t08_copy_cross_bucket_scopes_are_persisted_and_revocation_is_rechecked",
+        "copy_versions::t08_copy_selects_logical_version_and_rejects_removed_version_and_marker",
+        "diagnose_checksum::t08_diagnose_discovers_all_checksum_forms_without_promoting_unknowns",
+        "exact_keys::t08_multipart_keeps_exact_keys_and_exposes_native_name_limitations",
+        "handoff::t08_upload_moves_between_instances_after_hard_kill_and_both_restart",
+        "ownership_races::t08_same_part_generation_waits_for_late_native_receipt_even_after_lease_expiry",
+        "ownership_races::t08_unused_completion_grant_cannot_dispatch_after_key_row_is_reused",
+        "part_abort::t08_parts_abort_does_not_claim_clean_before_a_dispatched_part_ends",
+        "part_copy::t08_copy_part_preserves_selected_range_and_create_metadata",
+        "part_identity::t08_parts_nosuchupload_invalidates_the_whole_native_anchor",
+        "part_integrity::t08_parts_invalid_empty_replacement_has_no_native_dispatch_and_preserves_the_old_anchor",
+        "part_integrity::t08_parts_zero_length_and_number_10000_work_and_10001_is_rejected",
+        "parts::t08_parts_disjoint_sources_cannot_ack_an_unassemblable_manifest",
+        "parts::t08_parts_parallel_generations_have_native_parts_and_preserve_the_current_object",
+        "protocol::t08_independent_presigned_and_streaming_part_protocol",
+        "session_cleanup::t08_session_abort_cleans_known_uploads_after_source_rename_and_binding_disable",
+        "session_races::t08_session_late_create_receipt_cannot_reopen_a_reaped_session_or_lose_its_native_id",
+        "session_races::t08_session_never_dispatched_create_is_reaped_without_unknown_native_work",
+        "session_restart::t08_session_abort_cleanup_survives_both_processes_lost_after_dispatch",
+        "session_restart::t08_session_credential_profile_change_is_blocked_while_native_uploads_need_that_identity",
+        "t08_session_empty_upload_is_durable_owned_and_aborted_without_touching_current",
+        "upload_listing::t08_session_upload_listing_pages_same_key_delimiters_url_encoding_and_zero_limit",
+        "verification_parallel::t08_fast_verified_copy_acks_while_first_source_read_is_held"
+      ],
+      "allowedIgnored": []
+    },
+    "LARGE": {
+      "required": [
+        "t08_large_actual_six_gib_parallel_parts_repair_and_failover"
+      ],
+      "allowedIgnored": []
+    },
+    "P09": {
+      "required": [
+        "authority::t09_mode_flip_cancels_unused_restore_but_retains_dispatched_result",
+        "authority::t09_off_reports_loss_when_all_known_immutable_versions_are_proven_missing",
+        "authority::t09_off_restores_known_bytes_metadata_and_tombstones_without_touching_unknown",
+        "authority::t09_off_single_copy_metadata_is_repaired_and_proven_payload_loss_is_explicit",
+        "concurrency::t09_concurrent_primary_assignments_and_demotions_keep_exactly_one_primary",
+        "controls::t09_diagnostic_ownership_is_exact_and_excludes_active_probe_objects",
+        "controls::t09_off_on_uses_a_new_baseline_and_restart_does_not_import_off_history",
+        "controls::t09_stale_list_omission_requires_independent_absence_and_denial_is_not_delete",
+        "external::t09_on_accepts_external_put_overwrite_and_delete_once",
+        "external_versions::t09_external_versions_keep_equal_payloads_markers_and_exact_deletions",
+        "faults::t09_expired_observer_is_taken_over_and_late_list_cannot_change_checkpoint",
+        "faults::t09_list_failures_do_not_advance_baseline_or_change_capabilities",
+        "legacy::t09_forward_migration_preserves_unique_primary_and_requires_choice_for_ambiguity",
+        "policies::t09_native_null_marker_delete_after_reenable_independent_control",
+        "policies::t09_policy_first_enable_preserves_known_null_version_and_exact_external_deletion",
+        "policies::t09_policy_fixture_attach_rejects_missing_write_evidence_and_applies_before_inventory",
+        "policies::t09_policy_fixture_cors_is_explicit_idempotent_read_back_and_null_stops_managing",
+        "policies::t09_policy_fixture_partial_denial_and_unknown_outcome_remain_durable",
+        "policies::t09_policy_native_default_lock_never_weakens_protection",
+        "policies::t09_policy_native_lifecycle_independent_sdk_control",
+        "policies::t09_policy_native_lifecycle_is_applied_read_back_and_explicitly_cleared",
+        "policies::t09_policy_native_minio_cors_limit_is_reported_without_emulation",
+        "policies::t09_policy_versioning_transition_blocks_mpu_preserves_reads_and_refreshes_modes",
+        "policies::t09_policy_without_sources_completes_and_targets_the_bucket",
+        "read_failure::t09_unavailable_primary_does_not_spend_the_read_deadline_on_its_aliases",
+        "reads::t09_photo_get_head_range_and_304_do_not_read_other_sources_or_list",
+        "reads::t09_primary_barrier_preserves_parallel_requests_and_secondary_waits",
+        "recovery_controls::t09_native_policy_late_receipt_is_saved_but_old_generation_is_never_applied",
+        "recovery_controls::t09_scheduled_scan_wakes_at_due_time_without_queue_polling_or_notifications",
+        "recovery_controls::t09_version_presence_denial_does_not_block_other_keys_or_become_a_delete",
+        "retry::t09_one_failed_candidate_does_not_hold_the_completed_walk_or_other_keys",
+        "review_regressions::t09_old_policy_readback_cannot_poison_current_capability_evidence",
+        "review_regressions::t09_review_off_failure_survives_later_pages_and_restart_then_retries",
+        "review_regressions::t09_review_transient_native_audit_recovers_without_admin_patch_or_write_replay",
+        "scan::t09_initial_inventory_supplies_baseline_without_an_extra_full_scan",
+        "scan::t09_native_pagination_and_unchanged_pass_do_not_rewrite_observations",
+        "t09_additional_binding_defaults_to_auto_without_replacing_primary",
+        "t09_binding_modes_manual_scan_roles_and_validation",
+        "t09_binding_pages_are_bucket_bound_and_expire_after_configuration_change",
+        "t09_binding_primary_is_explicit_atomic_and_idempotent",
+        "t09_first_baseline_is_durable_and_does_not_import_existing_keys",
+        "t09_read_without_explicit_primary_never_selects_a_random_source",
+        "t09_reconcile_is_never_claimed_as_source_diagnostics",
+        "throttle_recovery::t09_all_sources_limited_returns_retry_hint_without_stale_bytes_or_more_native_io",
+        "throttle_recovery::t09_limited_source_keeps_first_copy_ack_and_durable_repair_without_waiting_for_retry_after",
+        "throttle_recovery::t09_throttle_recovery_is_site_paced_and_does_not_reset_after_one_success",
+        "throttle_state::t09_throttle_feedback_storage_failure_recovers_and_restart_keeps_cooldown",
+        "throttling::t09_upstream_throttle_changes_dispatch_across_instances_without_parallel_reads",
+        "site_pressure::t09_hot_peer_waiting_for_auth_pauses_idle_observer_and_crash_hint_expires"
+      ],
+      "allowedIgnored": []
+    },
+    "SCALE": {
+      "required": [
+        "t09_scale_01_seed_and_fingerprint_oracle_control",
+        "t09_scale_02_full_pg_catalogue_one_million_unchanged_walk",
+        "t09_scale_03_thirty_million_streaming_list_entries",
+        "t09_scale_04_native_ten_thousand_changes_deletes_and_takeover"
+      ],
+      "allowedIgnored": []
+    },
+    "PHOTOS": {
+      "required": [
+        "t09_release_photos_foreground_background_three_paired_repeats"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_SITE": {
+      "required": [
+        "budgets::t10_res_03_idle_sockets_and_headers",
+        "cleanup_disconnect::t10_clean_03_client_disconnect_and_orphaned_accepted_parts",
+        "cleanup_known::t10_clean_01_known_upload_retry_permissions_and_restart",
+        "cleanup_protocol::t10_clean_03_bad_checksum_and_final_chunk_preserve_native_objects",
+        "cleanup_unknown::t10_clean_02_unknown_create_never_guesses_foreign_same_key_id",
+        "copy_handoff::t10_work_03_copy_scope_after_process_handoff",
+        "crash_body::t10_crash_03_unverified_body_and_part",
+        "crash_receipts::t10_crash_04_commit_without_receipt",
+        "crash_receipts::t10_crash_05_receipt_before_publication",
+        "crash_receipts::t10_crash_06_lost_pg_commit_reply",
+        "crash_receipts::t10_crash_07_committed_without_client_ack",
+        "crash_repair::t10_crash_08_acked_replication_survives_owner_loss",
+        "crash_repair::t10_crash_09_loss_never_serves_stale_bytes",
+        "crashes::t10_crash_01_before_prepare",
+        "crashes::t10_crash_02_after_prepare",
+        "crashes::t10_crash_commit_barrier_control",
+        "drain::t10_drain_01_keeps_operations_available_until_inflight_finishes",
+        "drain::t10_drain_04_pg_outage_does_not_turn_status_cleanup_into_fatal_exit",
+        "feedback_race::t10_sched_04_old_snapshot_cannot_replace_new_feedback_generation",
+        "h2_limits::t10_res_03_h2_streams_cancel_without_memory_leak",
+        "hard_budgets::t10_res_01_hard_pools_body_slots_and_background_isolation",
+        "hard_budgets::t10_res_02_consumer_drop_returns_exact_body_and_request_credits",
+        "keys::t10_lb_02_exact_signed_targets",
+        "late_delete::t10_late_02_delete_and_exact_version_keep_distinct_guarantees",
+        "late_owner::t10_late_01_put_physical_effect_is_separate_from_pg_authority",
+        "late_owner::t10_late_03_complete_abort_race_and_condition_limits",
+        "lb::t10_lb_01",
+        "lb::t10_lb_03",
+        "lb::t10_lb_04_lost_reply_does_not_replay_mutation",
+        "lb_failures::t10_lb_04_complete_reply_loss_is_not_replayed",
+        "m1_demo::t10_m1_01_continuous_service_union_failure_and_rejoin",
+        "notifications::t10_work_05_lost_notify_has_fallback_and_listener_reconnects",
+        "observer_handoff::t10_work_04_observer_page_continues_on_peer",
+        "parallel_workers::t10_work_01_distinct_processes_progress_while_one_job_waits",
+        "policy_handoff::t10_work_04_native_policy_dispatch_and_readback_handoff",
+        "readiness::t10_lb_05_duplicate_identity_is_rejected_before_serving",
+        "recovery_gate::t10_pg_06_declared_loss_blocks_cached_io_and_reveal",
+        "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+        "scheduling_embedded::t10_sched_02_complete_xml_error_controls_source_once",
+        "scheduling_hints::t10_sched_03_hints_and_bad_input_are_distinct",
+        "scheduling_matrix::t10_sched_01_native_api_fault_matrix",
+        "scheduling_permissions::t10_sched_04_poison_permissions_and_stale_generation",
+        "scheduling_versions::t10_sched_01_version_deletes_and_logical_copy",
+        "security::t10_work_06_shared_security_and_cached_source_generation",
+        "stream_drain::t10_drain_02_one_global_deadline",
+        "stream_drain::t10_drain_streams_h1_h2_and_cancellation",
+        "timeouts::t10_res_02_incomplete_upload_times_out_without_publication",
+        "timeouts::t10_res_02_native_read_idle_timeout_returns_credits",
+        "workers::t10_work_02_job_token_and_heartbeat_are_separate",
+        "workers::t10_work_03_multipart_handoff_both_owners"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_CLEANUP": {
+      "required": [
+        "cleanup_controls::t10_clean_04_down_preserves_and_cleanup_refuses_foreign_resources"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_N1_LB": {
+      "required": [
+        "lb::t10_lb_01"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_N1_DRAIN": {
+      "required": [
+        "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_N4_LB": {
+      "required": [
+        "lb::t10_lb_01"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_N4": {
+      "required": [
+        "limits::t10_work_07_four_processes_share_throttle_and_recovery",
+        "limits::t10_work_07_observer_ceiling_is_shared_by_four_processes",
+        "parallel_workers::t10_work_01_distinct_processes_progress_while_one_job_waits"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_PG_SYNC": {
+      "required": [
+        "pg_ha::t10_pg_ha_scenario"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_PG_ASYNC": {
+      "required": [
+        "pg_ha::t10_pg_ha_scenario"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_PG_LOSS": {
+      "required": [
+        "pg_ha::t10_pg_ha_scenario"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_BENCH_N1": {
+      "required": [
+        "performance::t10_bench_owned_profile"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_BENCH_N2": {
+      "required": [
+        "performance::t10_bench_owned_profile"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_BENCH_N4": {
+      "required": [
+        "performance::t10_bench_owned_profile"
+      ],
+      "allowedIgnored": []
+    },
+    "P10_BENCH_STREAMS": {
+      "required": [
+        "performance_stream::t10_bench_streams"
+      ],
+      "allowedIgnored": []
+    }
+  },
+  "http": [
+    "presigned",
+    "presigned-abort",
+    "expired",
+    "expired-abort",
+    "key",
+    "key-abort",
+    "upload",
+    "upload-abort",
+    "number",
+    "number-abort",
+    "query",
+    "query-abort",
+    "header",
+    "header-abort",
+    "body",
+    "body-abort",
+    "stream",
+    "stream-abort",
+    "final-chunk",
+    "final-chunk-abort",
+    "trailer",
+    "trailer-abort",
+    "bad-trailer",
+    "bad-trailer-abort",
+    "bad-checksum-trailer",
+    "bad-checksum-trailer-abort",
+    "bad-checksum-header",
+    "bad-checksum-header-abort",
+    "mismatched-algorithm",
+    "mismatched-algorithm-abort",
+    "mismatched-trailer",
+    "mismatched-trailer-abort",
+    "conflicting-header-trailer",
+    "conflicting-header-trailer-abort",
+    "incomplete",
+    "incomplete-abort",
+    "presigned-stream",
+    "presigned-stream-abort"
+  ],
+  "nativeForms": [
+    {
+      "algorithm": "CRC32",
+      "type": "FULL_OBJECT"
+    },
+    {
+      "algorithm": "CRC32",
+      "type": "COMPOSITE"
+    },
+    {
+      "algorithm": "CRC32C",
+      "type": "FULL_OBJECT"
+    },
+    {
+      "algorithm": "CRC32C",
+      "type": "COMPOSITE"
+    },
+    {
+      "algorithm": "CRC64NVME",
+      "type": "FULL_OBJECT"
+    },
+    {
+      "algorithm": "SHA1",
+      "type": "COMPOSITE"
+    },
+    {
+      "algorithm": "SHA256",
+      "type": "COMPOSITE"
+    },
+    {
+      "algorithm": "SHA512",
+      "type": "COMPOSITE"
+    },
+    {
+      "algorithm": "MD5",
+      "type": "COMPOSITE"
+    },
+    {
+      "algorithm": "XXHASH64",
+      "type": "COMPOSITE"
+    },
+    {
+      "algorithm": "XXHASH3",
+      "type": "COMPOSITE"
+    },
+    {
+      "algorithm": "XXHASH128",
+      "type": "COMPOSITE"
+    }
+  ],
+  "phase": "P10",
+  "families": [
+    {
+      "id": "T10-BASE-01",
+      "target": "bun",
+      "test": "preflightControls",
+      "variants": [
+        "args",
+        "registry"
+      ],
+      "executions": [
+        {
+          "kind": "preflight",
+          "target": "bun",
+          "test": "preflightControls",
+          "instances": 0,
+          "variants": [
+            "args",
+            "registry"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-BASE-02",
+      "target": "bun",
+      "test": "preflightControls",
+      "variants": [
+        "source-change",
+        "manifest-identity",
+        "canary-positive",
+        "canary-negative"
+      ],
+      "executions": [
+        {
+          "kind": "preflight",
+          "target": "bun",
+          "test": "preflightControls",
+          "instances": 0,
+          "variants": [
+            "source-change",
+            "manifest-identity",
+            "canary-positive",
+            "canary-negative"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-LB-01",
+      "target": "s10_multiinstance",
+      "test": "lb::t10_lb_01",
+      "variants": [
+        "n1-h1-new",
+        "n1-h1-keepalive",
+        "n1-h2-edge",
+        "n1-h2-direct",
+        "n2-h1-new",
+        "n2-h1-keepalive",
+        "n2-h2-edge",
+        "n2-h2-direct",
+        "n4-h1-new",
+        "n4-h1-keepalive",
+        "n4-h2-edge",
+        "n4-h2-direct"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "lb::t10_lb_01",
+          "instances": 1,
+          "variants": [
+            "n1-h1-new",
+            "n1-h1-keepalive",
+            "n1-h2-edge",
+            "n1-h2-direct"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "lb::t10_lb_01",
+          "instances": 2,
+          "variants": [
+            "n2-h1-new",
+            "n2-h1-keepalive",
+            "n2-h2-edge",
+            "n2-h2-direct"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "lb::t10_lb_01",
+          "instances": 4,
+          "variants": [
+            "n4-h1-new",
+            "n4-h1-keepalive",
+            "n4-h2-edge",
+            "n4-h2-direct"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-LB-02",
+      "target": "s10_multiinstance",
+      "test": "keys::t10_lb_02_exact_signed_targets",
+      "variants": [
+        "sigv4-unicode",
+        "sigv4-space",
+        "sigv4-percent",
+        "sigv4-plus",
+        "sigv4-nested",
+        "sigv4-dot-segments",
+        "sigv4-fake-marker",
+        "presigned-unicode",
+        "presigned-space",
+        "presigned-percent",
+        "presigned-plus",
+        "presigned-nested",
+        "presigned-dot-segments",
+        "presigned-fake-marker"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "keys::t10_lb_02_exact_signed_targets",
+          "instances": 2,
+          "variants": [
+            "sigv4-unicode",
+            "sigv4-space",
+            "sigv4-percent",
+            "sigv4-plus",
+            "sigv4-nested",
+            "sigv4-dot-segments",
+            "sigv4-fake-marker",
+            "presigned-unicode",
+            "presigned-space",
+            "presigned-percent",
+            "presigned-plus",
+            "presigned-nested",
+            "presigned-dot-segments",
+            "presigned-fake-marker"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-LB-03",
+      "target": "s10_multiinstance",
+      "test": "lb::t10_lb_03",
+      "variants": [
+        "startup",
+        "unready",
+        "source-down",
+        "return",
+        "all-unready"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "lb::t10_lb_03",
+          "instances": 2,
+          "variants": [
+            "startup",
+            "unready",
+            "source-down",
+            "return",
+            "all-unready"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-LB-04",
+      "target": "s10_multiinstance",
+      "test": "lb::t10_lb_04_lost_reply_does_not_replay_mutation",
+      "variants": [
+        "put-lost-reply",
+        "complete-lost-reply",
+        "all-down"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "lb::t10_lb_04_lost_reply_does_not_replay_mutation",
+          "instances": 2,
+          "variants": [
+            "put-lost-reply"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "lb_failures::t10_lb_04_complete_reply_loss_is_not_replayed",
+          "instances": 2,
+          "variants": [
+            "complete-lost-reply"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+          "instances": 2,
+          "variants": [
+            "all-down"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-LB-05",
+      "target": "s10_multiinstance",
+      "test": "readiness::t10_lb_05_duplicate_identity_is_rejected_before_serving",
+      "variants": [
+        "duplicate-id",
+        "restart-identity"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "readiness::t10_lb_05_duplicate_identity_is_rejected_before_serving",
+          "instances": 2,
+          "variants": [
+            "duplicate-id",
+            "restart-identity"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-DRAIN-01",
+      "target": "s10_multiinstance",
+      "test": "stream_drain::t10_drain_streams_h1_h2_and_cancellation",
+      "variants": [
+        "owner0-h1",
+        "owner0-h2",
+        "owner1-h1",
+        "owner1-h2"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "stream_drain::t10_drain_streams_h1_h2_and_cancellation",
+          "instances": 2,
+          "variants": [
+            "owner0-h1",
+            "owner0-h2",
+            "owner1-h1",
+            "owner1-h2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-DRAIN-02",
+      "target": "s10_multiinstance",
+      "test": "stream_drain::t10_drain_02_one_global_deadline",
+      "variants": [
+        "owner0-native-deadline",
+        "owner1-native-deadline"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "stream_drain::t10_drain_02_one_global_deadline",
+          "instances": 2,
+          "variants": [
+            "owner0-native-deadline",
+            "owner1-native-deadline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-DRAIN-03",
+      "target": "s10_multiinstance",
+      "test": "stream_drain::t10_drain_streams_h1_h2_and_cancellation",
+      "variants": [
+        "full",
+        "range",
+        "cancel"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "stream_drain::t10_drain_streams_h1_h2_and_cancellation",
+          "instances": 2,
+          "variants": [
+            "full",
+            "range",
+            "cancel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-DRAIN-04",
+      "target": "s10_multiinstance",
+      "test": "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+      "variants": [
+        "n1",
+        "both",
+        "pg-pool"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+          "instances": 1,
+          "variants": [
+            "n1"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+          "instances": 2,
+          "variants": [
+            "both",
+            "pg-pool"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-01",
+      "target": "s10_multiinstance",
+      "test": "crashes::t10_crash_01_before_prepare",
+      "variants": [
+        "owner0-put",
+        "owner0-delete",
+        "owner0-complete",
+        "owner1-put",
+        "owner1-delete",
+        "owner1-complete"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crashes::t10_crash_01_before_prepare",
+          "instances": 2,
+          "variants": [
+            "owner0-put",
+            "owner0-delete",
+            "owner0-complete",
+            "owner1-put",
+            "owner1-delete",
+            "owner1-complete"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-02",
+      "target": "s10_multiinstance",
+      "test": "crashes::t10_crash_02_after_prepare",
+      "variants": [
+        "owner0-put",
+        "owner0-delete",
+        "owner0-complete",
+        "owner1-put",
+        "owner1-delete",
+        "owner1-complete"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crashes::t10_crash_02_after_prepare",
+          "instances": 2,
+          "variants": [
+            "owner0-put",
+            "owner0-delete",
+            "owner0-complete",
+            "owner1-put",
+            "owner1-delete",
+            "owner1-complete"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-03",
+      "target": "s10_multiinstance",
+      "test": "crash_body::t10_crash_03_unverified_body_and_part",
+      "variants": [
+        "owner0-put9m",
+        "owner0-part8m",
+        "owner1-put9m",
+        "owner1-part8m"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crash_body::t10_crash_03_unverified_body_and_part",
+          "instances": 2,
+          "variants": [
+            "owner0-put9m",
+            "owner0-part8m",
+            "owner1-put9m",
+            "owner1-part8m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-04",
+      "target": "s10_multiinstance",
+      "test": "crash_receipts::t10_crash_04_commit_without_receipt",
+      "variants": [
+        "owner0-put",
+        "owner0-delete",
+        "owner0-complete",
+        "owner1-put",
+        "owner1-delete",
+        "owner1-complete"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crash_receipts::t10_crash_04_commit_without_receipt",
+          "instances": 2,
+          "variants": [
+            "owner0-put",
+            "owner0-delete",
+            "owner0-complete",
+            "owner1-put",
+            "owner1-delete",
+            "owner1-complete"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-05",
+      "target": "s10_multiinstance",
+      "test": "crash_receipts::t10_crash_05_receipt_before_publication",
+      "variants": [
+        "owner0-put",
+        "owner0-delete",
+        "owner0-complete",
+        "owner1-put",
+        "owner1-delete",
+        "owner1-complete"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crash_receipts::t10_crash_05_receipt_before_publication",
+          "instances": 2,
+          "variants": [
+            "owner0-put",
+            "owner0-delete",
+            "owner0-complete",
+            "owner1-put",
+            "owner1-delete",
+            "owner1-complete"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-06",
+      "target": "s10_multiinstance",
+      "test": "crash_receipts::t10_crash_06_lost_pg_commit_reply",
+      "variants": [
+        "owner0-put",
+        "owner0-delete",
+        "owner0-complete",
+        "owner1-put",
+        "owner1-delete",
+        "owner1-complete"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crash_receipts::t10_crash_06_lost_pg_commit_reply",
+          "instances": 2,
+          "variants": [
+            "owner0-put",
+            "owner0-delete",
+            "owner0-complete",
+            "owner1-put",
+            "owner1-delete",
+            "owner1-complete"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-07",
+      "target": "s10_multiinstance",
+      "test": "crash_receipts::t10_crash_07_committed_without_client_ack",
+      "variants": [
+        "owner0-put",
+        "owner0-complete",
+        "owner1-put",
+        "owner1-complete"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crash_receipts::t10_crash_07_committed_without_client_ack",
+          "instances": 2,
+          "variants": [
+            "owner0-put",
+            "owner0-complete",
+            "owner1-put",
+            "owner1-complete"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-08",
+      "target": "s10_multiinstance",
+      "test": "crash_repair::t10_crash_08_acked_replication_survives_owner_loss",
+      "variants": [
+        "owner0-put9m",
+        "owner0-delete",
+        "owner1-put9m",
+        "owner1-delete"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crash_repair::t10_crash_08_acked_replication_survives_owner_loss",
+          "instances": 2,
+          "variants": [
+            "owner0-put9m",
+            "owner0-delete",
+            "owner1-put9m",
+            "owner1-delete"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CRASH-09",
+      "target": "s10_multiinstance",
+      "test": "crash_repair::t10_crash_09_loss_never_serves_stale_bytes",
+      "variants": [
+        "owner0-put-sole-copy",
+        "owner1-put-sole-copy"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crash_repair::t10_crash_09_loss_never_serves_stale_bytes",
+          "instances": 2,
+          "variants": [
+            "owner0-put-sole-copy",
+            "owner1-put-sole-copy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-WORK-01",
+      "target": "s10_multiinstance",
+      "test": "parallel_workers::t10_work_01_distinct_processes_progress_while_one_job_waits",
+      "variants": [
+        "n2",
+        "n4"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "parallel_workers::t10_work_01_distinct_processes_progress_while_one_job_waits",
+          "instances": 2,
+          "variants": [
+            "n2"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_site_limits",
+          "test": "parallel_workers::t10_work_01_distinct_processes_progress_while_one_job_waits",
+          "instances": 4,
+          "variants": [
+            "n4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-WORK-02",
+      "target": "s10_multiinstance",
+      "test": "workers::t10_work_02_job_token_and_heartbeat_are_separate",
+      "variants": [
+        "lease-takeover",
+        "late-result",
+        "old-heartbeat"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "workers::t10_work_02_job_token_and_heartbeat_are_separate",
+          "instances": 2,
+          "variants": [
+            "lease-takeover",
+            "late-result",
+            "old-heartbeat"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-WORK-03",
+      "target": "s10_multiinstance",
+      "test": "workers::t10_work_03_multipart_handoff_both_owners",
+      "variants": [
+        "create0-kill0-complete1",
+        "create1-kill1-complete0",
+        "restart-both",
+        "copy-scopes"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "workers::t10_work_03_multipart_handoff_both_owners",
+          "instances": 2,
+          "variants": [
+            "create0-kill0-complete1",
+            "create1-kill1-complete0",
+            "restart-both"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "copy_handoff::t10_work_03_copy_scope_after_process_handoff",
+          "instances": 2,
+          "variants": [
+            "copy-scopes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-WORK-04",
+      "target": "s10_multiinstance",
+      "test": "observer_handoff::t10_work_04_observer_page_continues_on_peer",
+      "variants": [
+        "observer-page",
+        "policy-dispatch",
+        "policy-readback"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "observer_handoff::t10_work_04_observer_page_continues_on_peer",
+          "instances": 2,
+          "variants": [
+            "observer-page"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "policy_handoff::t10_work_04_native_policy_dispatch_and_readback_handoff",
+          "instances": 2,
+          "variants": [
+            "policy-dispatch",
+            "policy-readback"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-WORK-05",
+      "target": "s10_multiinstance",
+      "test": "notifications::t10_work_05_lost_notify_has_fallback_and_listener_reconnects",
+      "variants": [
+        "notify-disconnect",
+        "fallback-reconnect"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "notifications::t10_work_05_lost_notify_has_fallback_and_listener_reconnects",
+          "instances": 2,
+          "variants": [
+            "notify-disconnect",
+            "fallback-reconnect"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-WORK-06",
+      "target": "s10_multiinstance",
+      "test": "security::t10_work_06_shared_security_and_cached_source_generation",
+      "variants": [
+        "shared-session",
+        "read-only",
+        "key-revoke",
+        "grant-revoke",
+        "credentials-generation"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "security::t10_work_06_shared_security_and_cached_source_generation",
+          "instances": 2,
+          "variants": [
+            "shared-session",
+            "read-only",
+            "key-revoke",
+            "grant-revoke",
+            "credentials-generation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-WORK-07",
+      "target": "s10_site_limits",
+      "test": "limits::t10_work_07_four_processes_share_throttle_and_recovery",
+      "variants": [
+        "n4-throttle",
+        "recovery-burst",
+        "site-limits"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_site_limits",
+          "test": "limits::t10_work_07_four_processes_share_throttle_and_recovery",
+          "instances": 4,
+          "variants": [
+            "n4-throttle",
+            "recovery-burst"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_site_limits",
+          "test": "limits::t10_work_07_observer_ceiling_is_shared_by_four_processes",
+          "instances": 4,
+          "variants": [
+            "site-limits"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-SCHED-01",
+      "target": "s10_multiinstance",
+      "test": "scheduling_matrix::t10_sched_01_native_api_fault_matrix",
+      "variants": [
+        "put-b-429",
+        "put-b-503",
+        "put-b-403",
+        "put-b-transport",
+        "create-b-429",
+        "create-b-503",
+        "create-b-403",
+        "create-b-transport",
+        "part-b-429",
+        "part-b-503",
+        "part-b-403",
+        "part-b-transport",
+        "complete-b-429",
+        "complete-b-503",
+        "complete-b-403",
+        "complete-b-transport",
+        "abort-b-429",
+        "abort-b-503",
+        "abort-b-403",
+        "abort-b-transport",
+        "delete-b-429",
+        "delete-b-503",
+        "delete-b-403",
+        "delete-b-transport",
+        "head-b-429",
+        "head-b-503",
+        "head-b-403",
+        "head-b-transport",
+        "get-b-429",
+        "get-b-503",
+        "get-b-403",
+        "get-b-transport",
+        "put-a-429",
+        "put-a-503",
+        "part-a-429",
+        "part-a-503",
+        "complete-a-429",
+        "complete-a-503",
+        "delete-a-429",
+        "delete-a-503",
+        "unversioned-delete-403",
+        "unversioned-delete-503",
+        "marker-delete-403",
+        "marker-delete-503",
+        "version-delete-403",
+        "version-delete-503",
+        "copy"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "scheduling_matrix::t10_sched_01_native_api_fault_matrix",
+          "instances": 2,
+          "variants": [
+            "put-b-429",
+            "put-b-503",
+            "put-b-403",
+            "put-b-transport",
+            "create-b-429",
+            "create-b-503",
+            "create-b-403",
+            "create-b-transport",
+            "part-b-429",
+            "part-b-503",
+            "part-b-403",
+            "part-b-transport",
+            "complete-b-429",
+            "complete-b-503",
+            "complete-b-403",
+            "complete-b-transport",
+            "abort-b-429",
+            "abort-b-503",
+            "abort-b-403",
+            "abort-b-transport",
+            "delete-b-429",
+            "delete-b-503",
+            "delete-b-403",
+            "delete-b-transport",
+            "head-b-429",
+            "head-b-503",
+            "head-b-403",
+            "head-b-transport",
+            "get-b-429",
+            "get-b-503",
+            "get-b-403",
+            "get-b-transport",
+            "put-a-429",
+            "put-a-503",
+            "part-a-429",
+            "part-a-503",
+            "complete-a-429",
+            "complete-a-503",
+            "delete-a-429",
+            "delete-a-503"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "scheduling_versions::t10_sched_01_version_deletes_and_logical_copy",
+          "instances": 2,
+          "variants": [
+            "unversioned-delete-403",
+            "unversioned-delete-503",
+            "marker-delete-403",
+            "marker-delete-503",
+            "version-delete-403",
+            "version-delete-503",
+            "copy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-SCHED-02",
+      "target": "s10_multiinstance",
+      "test": "scheduling_embedded::t10_sched_02_complete_xml_error_controls_source_once",
+      "variants": [
+        "xml-internal",
+        "xml-slowdown",
+        "single-feedback"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "scheduling_embedded::t10_sched_02_complete_xml_error_controls_source_once",
+          "instances": 2,
+          "variants": [
+            "xml-internal",
+            "xml-slowdown",
+            "single-feedback"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-SCHED-03",
+      "target": "s10_multiinstance",
+      "test": "scheduling_hints::t10_sched_03_hints_and_bad_input_are_distinct",
+      "variants": [
+        "seconds",
+        "date",
+        "past",
+        "malformed",
+        "huge",
+        "real-3s",
+        "bad-input"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "scheduling_hints::t10_sched_03_hints_and_bad_input_are_distinct",
+          "instances": 2,
+          "variants": [
+            "seconds",
+            "date",
+            "past",
+            "malformed",
+            "huge",
+            "real-3s",
+            "bad-input"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-SCHED-04",
+      "target": "s10_multiinstance",
+      "test": "scheduling_permissions::t10_sched_04_poison_permissions_and_stale_generation",
+      "variants": [
+        "poison-fairness",
+        "permissions-block",
+        "new-generation",
+        "new-generation-race"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "scheduling_permissions::t10_sched_04_poison_permissions_and_stale_generation",
+          "instances": 2,
+          "variants": [
+            "poison-fairness",
+            "permissions-block",
+            "new-generation"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "feedback_race::t10_sched_04_old_snapshot_cannot_replace_new_feedback_generation",
+          "instances": 2,
+          "variants": [
+            "new-generation-race"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CLEAN-01",
+      "target": "s10_multiinstance",
+      "test": "cleanup_known::t10_clean_01_known_upload_retry_permissions_and_restart",
+      "variants": [
+        "abort429",
+        "abort503",
+        "abort403",
+        "abort-lost-reply",
+        "restart"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "cleanup_known::t10_clean_01_known_upload_retry_permissions_and_restart",
+          "instances": 2,
+          "variants": [
+            "abort429",
+            "abort503",
+            "abort403",
+            "abort-lost-reply",
+            "restart"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CLEAN-02",
+      "target": "s10_multiinstance",
+      "test": "cleanup_unknown::t10_clean_02_unknown_create_never_guesses_foreign_same_key_id",
+      "variants": [
+        "unknown-own-id",
+        "foreign-same-key",
+        "harness-owned-cleanup"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "cleanup_unknown::t10_clean_02_unknown_create_never_guesses_foreign_same_key_id",
+          "instances": 2,
+          "variants": [
+            "unknown-own-id",
+            "foreign-same-key",
+            "harness-owned-cleanup"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CLEAN-03",
+      "target": "s10_multiinstance",
+      "test": "cleanup_protocol::t10_clean_03_bad_checksum_and_final_chunk_preserve_native_objects",
+      "variants": [
+        "checksum",
+        "final-chunk",
+        "disconnect",
+        "orphan-parts"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "cleanup_protocol::t10_clean_03_bad_checksum_and_final_chunk_preserve_native_objects",
+          "instances": 2,
+          "variants": [
+            "checksum",
+            "final-chunk"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "cleanup_disconnect::t10_clean_03_client_disconnect_and_orphaned_accepted_parts",
+          "instances": 2,
+          "variants": [
+            "disconnect",
+            "orphan-parts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-CLEAN-04",
+      "target": "s10_cleanup",
+      "test": "cleanup_controls::t10_clean_04_down_preserves_and_cleanup_refuses_foreign_resources",
+      "variants": [
+        "down-preserves",
+        "own-cleanup",
+        "foreign-pid",
+        "foreign-volume",
+        "outside-path"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_cleanup",
+          "test": "cleanup_controls::t10_clean_04_down_preserves_and_cleanup_refuses_foreign_resources",
+          "instances": 2,
+          "variants": [
+            "down-preserves",
+            "foreign-pid",
+            "foreign-volume",
+            "outside-path"
+          ]
+        },
+        {
+          "kind": "cleanup",
+          "target": "lab_cleanup",
+          "test": "cleanupEvidence",
+          "instances": 2,
+          "variants": [
+            "own-cleanup"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-PG-01",
+      "target": "s10_pg_ha",
+      "test": "pg_ha::t10_pg_ha_scenario",
+      "variants": [
+        "before-prepare",
+        "commit-network-loss",
+        "same-writer-return"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_pg_ha",
+          "test": "pg_ha::t10_pg_ha_scenario",
+          "instances": 2,
+          "variants": [
+            "before-prepare",
+            "commit-network-loss",
+            "same-writer-return"
+          ],
+          "pgMode": "sync",
+          "pgLossCase": false
+        }
+      ]
+    },
+    {
+      "id": "T10-PG-02",
+      "target": "s10_pg_ha",
+      "test": "pg_ha::t10_pg_ha_scenario",
+      "variants": [
+        "sync-promotion",
+        "fencing-required"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_pg_ha",
+          "test": "pg_ha::t10_pg_ha_scenario",
+          "instances": 2,
+          "variants": [
+            "sync-promotion",
+            "fencing-required"
+          ],
+          "pgMode": "sync",
+          "pgLossCase": false
+        }
+      ]
+    },
+    {
+      "id": "T10-PG-03",
+      "target": "s10_pg_ha",
+      "test": "pg_ha::t10_pg_ha_scenario",
+      "variants": [
+        "standby-down",
+        "standby-return"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_pg_ha",
+          "test": "pg_ha::t10_pg_ha_scenario",
+          "instances": 2,
+          "variants": [
+            "standby-down",
+            "standby-return"
+          ],
+          "pgMode": "sync",
+          "pgLossCase": false
+        }
+      ]
+    },
+    {
+      "id": "T10-PG-04",
+      "target": "s10_pg_ha",
+      "test": "pg_ha::t10_pg_ha_scenario",
+      "variants": [
+        "async-caught-up"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_pg_ha",
+          "test": "pg_ha::t10_pg_ha_scenario",
+          "instances": 2,
+          "variants": [
+            "async-caught-up"
+          ],
+          "pgMode": "async",
+          "pgLossCase": false
+        }
+      ]
+    },
+    {
+      "id": "T10-PG-05",
+      "target": "s10_pg_ha",
+      "test": "pg_ha::t10_pg_ha_scenario",
+      "variants": [
+        "actual-lost-ack-tail"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_pg_ha",
+          "test": "pg_ha::t10_pg_ha_scenario",
+          "instances": 2,
+          "variants": [
+            "actual-lost-ack-tail"
+          ],
+          "pgMode": "async",
+          "pgLossCase": true
+        }
+      ]
+    },
+    {
+      "id": "T10-PG-06",
+      "target": "s10_pg_ha",
+      "test": "pg_ha::t10_pg_ha_scenario",
+      "variants": [
+        "read-only",
+        "wrong-identity",
+        "wrong-ca",
+        "wrong-san",
+        "old-epoch",
+        "missing-epoch"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_pg_ha",
+          "test": "pg_ha::t10_pg_ha_scenario",
+          "instances": 2,
+          "variants": [
+            "read-only",
+            "wrong-identity",
+            "wrong-ca",
+            "wrong-san"
+          ],
+          "pgMode": "sync",
+          "pgLossCase": false
+        },
+        {
+          "kind": "rust",
+          "target": "s10_pg_ha",
+          "test": "pg_ha::t10_pg_ha_scenario",
+          "instances": 2,
+          "variants": [
+            "old-epoch",
+            "missing-epoch"
+          ],
+          "pgMode": "async",
+          "pgLossCase": true
+        }
+      ]
+    },
+    {
+      "id": "T10-LATE-01",
+      "target": "s10_multiinstance",
+      "test": "late_owner::t10_late_01_put_physical_effect_is_separate_from_pg_authority",
+      "variants": [
+        "guarded",
+        "weak",
+        "aba",
+        "ignored-condition"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "late_owner::t10_late_01_put_physical_effect_is_separate_from_pg_authority",
+          "instances": 2,
+          "variants": [
+            "guarded",
+            "weak",
+            "aba",
+            "ignored-condition"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-LATE-02",
+      "target": "s10_multiinstance",
+      "test": "late_delete::t10_late_02_delete_and_exact_version_keep_distinct_guarantees",
+      "variants": [
+        "delete",
+        "delete-version",
+        "new-head"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "late_delete::t10_late_02_delete_and_exact_version_keep_distinct_guarantees",
+          "instances": 2,
+          "variants": [
+            "delete",
+            "delete-version",
+            "new-head"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-LATE-03",
+      "target": "s10_multiinstance",
+      "test": "late_owner::t10_late_03_complete_abort_race_and_condition_limits",
+      "variants": [
+        "complete",
+        "abort-race",
+        "ignored-condition",
+        "aba"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "late_owner::t10_late_03_complete_abort_race_and_condition_limits",
+          "instances": 2,
+          "variants": [
+            "complete",
+            "abort-race",
+            "ignored-condition",
+            "aba"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-M1-01",
+      "target": "s10_multiinstance",
+      "test": "m1_demo::t10_m1_01_continuous_service_union_failure_and_rejoin",
+      "variants": [
+        "continuous-service-demo"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "m1_demo::t10_m1_01_continuous_service_union_failure_and_rejoin",
+          "instances": 2,
+          "variants": [
+            "continuous-service-demo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-RES-01",
+      "target": "s10_multiinstance",
+      "test": "hard_budgets::t10_res_01_hard_pools_body_slots_and_background_isolation",
+      "variants": [
+        "body",
+        "request",
+        "pg",
+        "background",
+        "argon"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "hard_budgets::t10_res_01_hard_pools_body_slots_and_background_isolation",
+          "instances": 2,
+          "variants": [
+            "body",
+            "request",
+            "pg",
+            "background"
+          ]
+        },
+        {
+          "kind": "unit",
+          "target": "m0_regression",
+          "test": "password::tests::cpu_budget_holds_two_workers_and_rejects_excess_without_queue",
+          "instances": 1,
+          "variants": [
+            "argon"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-RES-02",
+      "target": "s10_multiinstance",
+      "test": "hard_budgets::t10_res_02_consumer_drop_returns_exact_body_and_request_credits",
+      "variants": [
+        "consumer-drop",
+        "read-timeout",
+        "write-timeout",
+        "hard-kill"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "hard_budgets::t10_res_02_consumer_drop_returns_exact_body_and_request_credits",
+          "instances": 2,
+          "variants": [
+            "consumer-drop"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "timeouts::t10_res_02_native_read_idle_timeout_returns_credits",
+          "instances": 2,
+          "variants": [
+            "read-timeout"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "timeouts::t10_res_02_incomplete_upload_times_out_without_publication",
+          "instances": 2,
+          "variants": [
+            "write-timeout"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "crash_body::t10_crash_03_unverified_body_and_part",
+          "instances": 2,
+          "variants": [
+            "hard-kill"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-RES-03",
+      "target": "s10_multiinstance",
+      "test": "budgets::t10_res_03_idle_sockets_and_headers",
+      "variants": [
+        "idle-sockets",
+        "headers",
+        "h2-streams",
+        "queued-reads"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "budgets::t10_res_03_idle_sockets_and_headers",
+          "instances": 2,
+          "variants": [
+            "idle-sockets",
+            "headers"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "h2_limits::t10_res_03_h2_streams_cancel_without_memory_leak",
+          "instances": 2,
+          "variants": [
+            "h2-streams"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_multiinstance",
+          "test": "hard_budgets::t10_res_01_hard_pools_body_slots_and_background_isolation",
+          "instances": 2,
+          "variants": [
+            "queued-reads"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-RES-04",
+      "target": "s10_performance",
+      "test": "P10Records.stream",
+      "variants": [
+        "64m",
+        "1g",
+        "6g"
+      ],
+      "executions": [
+        {
+          "kind": "artifact",
+          "target": "s10_performance",
+          "test": "P10Records.stream",
+          "instances": 2,
+          "variants": [
+            "64m",
+            "1g"
+          ]
+        },
+        {
+          "kind": "artifact",
+          "target": "s08_large",
+          "test": "P10Records.large",
+          "instances": 2,
+          "variants": [
+            "6g"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-BENCH-01",
+      "target": "s10_performance",
+      "test": "performance::t10_bench_owned_profile",
+      "variants": [
+        "direct-a-64k-c32",
+        "direct-a-256k-c32",
+        "direct-a-1m-c32",
+        "direct-a-64k-c128",
+        "direct-b-64k-c32",
+        "direct-b-256k-c32",
+        "direct-b-1m-c32",
+        "direct-b-64k-c128",
+        "hydra1-64k-c32",
+        "hydra1-256k-c32",
+        "hydra1-1m-c32",
+        "hydra1-64k-c128",
+        "hydra2-64k-c32",
+        "hydra2-256k-c32",
+        "hydra2-1m-c32",
+        "hydra2-64k-c128",
+        "hydra4-64k-c32",
+        "hydra4-256k-c32",
+        "hydra4-1m-c32",
+        "hydra4-64k-c128"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_performance",
+          "test": "performance::t10_bench_owned_profile",
+          "instances": 1,
+          "variants": [
+            "hydra1-64k-c32",
+            "hydra1-256k-c32",
+            "hydra1-1m-c32",
+            "hydra1-64k-c128"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_performance",
+          "test": "performance::t10_bench_owned_profile",
+          "instances": 2,
+          "variants": [
+            "direct-a-64k-c32",
+            "direct-a-256k-c32",
+            "direct-a-1m-c32",
+            "direct-a-64k-c128",
+            "direct-b-64k-c32",
+            "direct-b-256k-c32",
+            "direct-b-1m-c32",
+            "direct-b-64k-c128",
+            "hydra2-64k-c32",
+            "hydra2-256k-c32",
+            "hydra2-1m-c32",
+            "hydra2-64k-c128"
+          ]
+        },
+        {
+          "kind": "rust",
+          "target": "s10_performance",
+          "test": "performance::t10_bench_owned_profile",
+          "instances": 4,
+          "variants": [
+            "hydra4-64k-c32",
+            "hydra4-256k-c32",
+            "hydra4-1m-c32",
+            "hydra4-64k-c128"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-BENCH-02",
+      "target": "s10_performance",
+      "test": "performance::t10_bench_owned_profile",
+      "variants": [
+        "direct-a-4k-c1",
+        "direct-a-4k-c8",
+        "direct-a-1m-c1",
+        "direct-a-1m-c8",
+        "hydra2-4k-c1",
+        "hydra2-4k-c8",
+        "hydra2-1m-c1",
+        "hydra2-1m-c8"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_performance",
+          "test": "performance::t10_bench_owned_profile",
+          "instances": 2,
+          "variants": [
+            "direct-a-4k-c1",
+            "direct-a-4k-c8",
+            "direct-a-1m-c1",
+            "direct-a-1m-c8",
+            "hydra2-4k-c1",
+            "hydra2-4k-c8",
+            "hydra2-1m-c1",
+            "hydra2-1m-c8"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-BENCH-03",
+      "target": "s10_performance",
+      "test": "performance_stream::t10_bench_streams",
+      "variants": [
+        "direct-a-64m-put",
+        "direct-a-64m-get",
+        "direct-a-1g-put",
+        "direct-a-1g-get",
+        "direct-b-64m-put",
+        "direct-b-64m-get",
+        "direct-b-1g-put",
+        "direct-b-1g-get",
+        "hydra2-64m-put",
+        "hydra2-64m-get",
+        "hydra2-1g-put",
+        "hydra2-1g-get",
+        "hydra2-degraded-64m-put",
+        "hydra2-degraded-64m-get",
+        "hydra2-degraded-1g-put",
+        "hydra2-degraded-1g-get"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_performance",
+          "test": "performance_stream::t10_bench_streams",
+          "instances": 2,
+          "variants": [
+            "direct-a-64m-put",
+            "direct-a-64m-get",
+            "direct-a-1g-put",
+            "direct-a-1g-get",
+            "direct-b-64m-put",
+            "direct-b-64m-get",
+            "direct-b-1g-put",
+            "direct-b-1g-get",
+            "hydra2-64m-put",
+            "hydra2-64m-get",
+            "hydra2-1g-put",
+            "hydra2-1g-get",
+            "hydra2-degraded-64m-put",
+            "hydra2-degraded-64m-get",
+            "hydra2-degraded-1g-put",
+            "hydra2-degraded-1g-get"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-BENCH-04",
+      "target": "s10_performance",
+      "test": "performance::t10_bench_owned_profile",
+      "variants": [
+        "healthy",
+        "degraded",
+        "active-repair"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_performance",
+          "test": "performance::t10_bench_owned_profile",
+          "instances": 2,
+          "variants": [
+            "healthy",
+            "degraded",
+            "active-repair"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-BENCH-05",
+      "target": "s10_performance",
+      "test": "performance::t10_bench_owned_profile",
+      "variants": [
+        "fixed-64k",
+        "expanded-64k",
+        "fixed-1m",
+        "expanded-1m"
+      ],
+      "executions": [
+        {
+          "kind": "rust",
+          "target": "s10_performance",
+          "test": "performance::t10_bench_owned_profile",
+          "instances": 4,
+          "variants": [
+            "fixed-64k",
+            "expanded-64k",
+            "fixed-1m",
+            "expanded-1m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T10-GATE-01",
+      "target": "bun",
+      "test": "acceptanceP10",
+      "variants": [
+        "full-acceptance-cleanup"
+      ],
+      "executions": [
+        {
+          "kind": "gate",
+          "target": "bun",
+          "test": "acceptanceP10",
+          "instances": 0,
+          "variants": [
+            "full-acceptance-cleanup"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 2,
+  "seed": 1111,
+  "scope": "owned local geo; fresh PG; single writer; no benchmark/provider/k8s/deploy",
+  "target": "s11_replication",
+  "families": [
+    {
+      "id": "T11-CONFIG",
+      "test": "p11_configuration_accepts_opt_in_peer_and_keeps_legacy_default",
+      "variants": [
+        "legacy-default",
+        "opt-in",
+        "roster",
+        "bootstrap-primary",
+        "fresh-only"
+      ]
+    },
+    {
+      "id": "T11-WIRE",
+      "test": "wire::p11_envelope_hash_versions_and_wire_bounds",
+      "variants": [
+        "independent-hash",
+        "uuid-bytes",
+        "minimum-reader",
+        "event-count",
+        "message-size",
+        "payload-size",
+        "malformed"
+      ]
+    },
+    {
+      "id": "T11-JOURNAL",
+      "test": "journal::p11_atomic_formats_publication_and_legacy_immutability",
+      "variants": [
+        "rollback",
+        "two-publishers",
+        "commit-order",
+        "commit-unknown",
+        "legacy-bytes",
+        "no-wan-ack"
+      ]
+    },
+    {
+      "id": "T11-RECEIVE",
+      "test": "journal::p11_received_replay_reorder_and_integrity_gates",
+      "variants": [
+        "lost-ack",
+        "duplicate",
+        "reorder",
+        "hash-conflict",
+        "epoch",
+        "retained-gap",
+        "receive-commit-unknown"
+      ]
+    },
+    {
+      "id": "T11-APPLY",
+      "test": "apply::p11_dependency_groups_and_frontiers",
+      "variants": [
+        "later-dependency",
+        "split-group",
+        "independent-progress",
+        "received-vs-applied",
+        "same-revision-conflict",
+        "no-echo"
+      ]
+    },
+    {
+      "id": "T11-AUTH",
+      "test": "config_apply::p11_bootstrap_cipher_permissions_and_monotone_reads",
+      "variants": [
+        "shared-user",
+        "encrypted-password",
+        "missing-key",
+        "wrong-aad",
+        "revocation",
+        "rename-no-resurrection",
+        "roles",
+        "first-use-return"
+      ]
+    },
+    {
+      "id": "T11-READY",
+      "test": "catalog::p11_source_binding_and_catalog_barrier",
+      "variants": [
+        "source-evidence",
+        "generations",
+        "binding-active",
+        "catalog-barrier",
+        "temporary-absence",
+        "confirmed-404"
+      ]
+    },
+    {
+      "id": "T11-CATALOG",
+      "test": "catalog::p11_versions_aliases_tombstones_and_stale_facts",
+      "variants": [
+        "bytes-metadata",
+        "range-conditions",
+        "versions",
+        "native-null",
+        "aliases",
+        "delete-marker",
+        "delete-version",
+        "import-latest",
+        "stale-fact",
+        "observed-change",
+        "native-policy-readback"
+      ]
+    },
+    {
+      "id": "T11-MULTIPART",
+      "test": "multipart::p11_multipart_context_checksums_and_unknown_outcomes",
+      "variants": [
+        "accepted-parts",
+        "checksums",
+        "authorization",
+        "complete-receipt",
+        "abort",
+        "unknown-preserved",
+        "secondary-no-dispatch"
+      ]
+    },
+    {
+      "id": "T11-TLS",
+      "test": "transport::p11_mtls_rpc_limits_rotation_and_stale_leases",
+      "variants": [
+        "mutual-tls",
+        "installation-san",
+        "site-producer",
+        "rotation",
+        "snapshot-unimplemented",
+        "connector-token",
+        "bounded-rpc"
+      ]
+    },
+    {
+      "id": "T11-STANDBY",
+      "test": "tools/lab/p11-standby.ts:peerStandby",
+      "variants": [
+        "s3-read",
+        "management-read",
+        "audited-reveal",
+        "all-s3-writes",
+        "business-writes",
+        "workers-paused",
+        "sequential-read",
+        "no-scan"
+      ],
+      "executionKind": "independent_http"
+    },
+    {
+      "id": "T11-FAILURE",
+      "test": "tools/lab/p11-failures.ts:peerFailures + cleanupEvidence",
+      "variants": [
+        "publisher-kill",
+        "receiver-kill",
+        "apply-kill",
+        "wan",
+        "secondary-pg",
+        "primary-loss-read",
+        "budgets",
+        "cleanup"
+      ],
+      "executionKind": "owned_process_faults"
+    }
+  ],
+  "required": [
+    "p11_configuration_accepts_opt_in_peer_and_keeps_legacy_default",
+    "wire::p11_envelope_hash_versions_and_wire_bounds",
+    "journal::p11_atomic_formats_publication_and_legacy_immutability",
+    "journal::p11_received_replay_reorder_and_integrity_gates",
+    "apply::p11_dependency_groups_and_frontiers",
+    "config_apply::p11_bootstrap_cipher_permissions_and_monotone_reads",
+    "catalog::p11_source_binding_and_catalog_barrier",
+    "catalog::p11_versions_aliases_tombstones_and_stale_facts",
+    "multipart::p11_multipart_context_checksums_and_unknown_outcomes",
+    "transport::p11_mtls_rpc_limits_rotation_and_stale_leases",
+    "journal::p11_metadata_batches_stay_bounded",
+    "catalog::p11_null_visibility_can_wait_for_later_fact",
+    "crashes::p11_commit_reply_loss_and_replay",
+    "requirements::p11_returned_requirement_invalidates_only_when_union_grows",
+    "requirements::p11_fact_revisions_do_not_roll_back_or_equivocate",
+    "requirements::p11_delete_accepts_empty_object_properties",
+    "exact_delete::p11_exact_delete_captures_terminal_facts_atomically",
+    "duplicate_budget::p11_duplicate_identity_lookup_stays_metadata_only",
+    "rpc_deadline::p11_server_deadline_releases_slow_authenticated_bodies"
+  ],
+  "regression": [
+    {
+      "stage": "P05",
+      "target": "s05_s3_api",
+      "filter": "read::t05_read_logical_headers_range_and_conditions",
+      "required": [
+        "read::t05_read_logical_headers_range_and_conditions"
+      ]
+    },
+    {
+      "stage": "P06",
+      "target": "s06_fanout",
+      "filter": "fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second",
+      "required": [
+        "fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second"
+      ]
+    },
+    {
+      "stage": "P06",
+      "target": "s06_fanout",
+      "filter": "delete::t06_delete_acks_with_one_source_and_replays_tombstone_after_restart",
+      "required": [
+        "delete::t06_delete_acks_with_one_source_and_replays_tombstone_after_restart"
+      ]
+    },
+    {
+      "stage": "P07",
+      "target": "s07_versions_mutations",
+      "filter": "copy_scope::t07_version_copy_selects_history_and_returns_logical_source_version",
+      "required": [
+        "copy_scope::t07_version_copy_selects_history_and_returns_logical_source_version"
+      ]
+    },
+    {
+      "stage": "P08",
+      "target": "s08_multipart",
+      "filter": "completion::t08_complete_two_parts_exact_bytes_metadata_and_same_manifest_retry",
+      "required": [
+        "completion::t08_complete_two_parts_exact_bytes_metadata_and_same_manifest_retry"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "external::t09_on_accepts_external_put_overwrite_and_delete_once",
+      "required": [
+        "external::t09_on_accepts_external_put_overwrite_and_delete_once"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "authority::t09_off_restores_known_bytes_metadata_and_tombstones_without_touching_unknown",
+      "required": [
+        "authority::t09_off_restores_known_bytes_metadata_and_tombstones_without_touching_unknown"
+      ]
+    },
+    {
+      "stage": "P10_SITE",
+      "target": "s10_multiinstance",
+      "filter": "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+      "required": [
+        "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure"
+      ]
+    }
+  ],
+  "runtimeRequired": [
+    "peerStandby",
+    "peerMultipart",
+    "peerAuth",
+    "peerCatalog",
+    "peerObservation",
+    "peerFailures",
+    "peerImport"
+  ]
+}

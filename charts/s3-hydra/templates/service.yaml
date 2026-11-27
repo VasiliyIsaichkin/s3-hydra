@@ -1,0 +1,20 @@
+{{- if .Values.runtime.enabled }}
+{{- range $port, $number := .Values.ports }}
+  {{- if or (ne $port "peer") $.Values.peer.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "s3-hydra.fullname" $ }}-{{ $port }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{ include "s3-hydra.labels" $ | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{ include "s3-hydra.runtimeSelector" $ | nindent 4 }}
+  ports:
+    - name: {{ $port }}
+      port: {{ $number }}
+      targetPort: {{ $port }}
+  {{- end }}
+{{- end }}
+{{- end }}

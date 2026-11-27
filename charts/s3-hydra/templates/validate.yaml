@@ -1,0 +1,99 @@
+{{- $v := .Values -}}
+{{- if eq (lower $v.identity.installationId) (lower $v.identity.siteId) -}}
+  {{- fail "identity.installationId and identity.siteId must be different" -}}
+{{- end -}}
+{{- $ports := list -}}
+{{- range $v.ports -}}
+  {{- $ports = append $ports (int .) -}}
+{{- end -}}
+{{- if ne (len (uniq $ports)) 4 -}}
+  {{- fail "ports must be distinct" -}}
+{{- end -}}
+{{- if and $v.database.ca.configMapName $v.database.ca.secretName -}}
+  {{- fail "choose one PostgreSQL CA source, either database.ca.configMapName or database.ca.secretName" -}}
+{{- end -}}
+{{- if or (hasSuffix ":443" $v.management.publicOrigin) (gt (int (regexFind "[0-9]+$" (regexFind ":[0-9]+$" $v.management.publicOrigin))) 65535) -}}
+  {{- fail "management.publicOrigin must use the canonical HTTPS origin and a valid port" -}}
+{{- end -}}
+{{- if and $v.ingress.management.enabled (ne $v.management.publicOrigin (printf "https://%s" $v.ingress.management.host)) -}}
+  {{- fail "management.publicOrigin must equal the management Ingress HTTPS origin" -}}
+{{- end -}}
+{{- if and $v.ingress.s3.enabled $v.ingress.management.enabled (eq $v.ingress.s3.host $v.ingress.management.host) -}}
+  {{- fail "S3 and management Ingress hosts must be different" -}}
+{{- end -}}
+{{- if and $v.pdb.enabled $v.runtime.enabled (gt (int $v.pdb.minAvailable) (int $v.replicaCount)) -}}
+  {{- fail "pdb.minAvailable cannot exceed replicaCount" -}}
+{{- end -}}
+{{- if $v.networkPolicy.enabled -}}
+  {{- if and $v.runtime.enabled (empty $v.networkPolicy.egress) -}}
+    {{- fail "networkPolicy.egress must allow the runtime to reach PostgreSQL and any S3 endpoints" -}}
+  {{- end -}}
+  {{- if and (or $v.migration.enabled $v.bootstrapAdmin.enabled) (empty $v.networkPolicy.jobsEgress) -}}
+    {{- fail "networkPolicy.jobsEgress must allow migration and bootstrap jobs to reach PostgreSQL" -}}
+  {{- end -}}
+  {{- range $surface, $ingress := $v.ingress -}}
+    {{- if and $v.runtime.enabled $ingress.enabled (empty (index $v.networkPolicy.ingress $surface)) -}}
+      {{- fail (printf "networkPolicy.ingress.%s must allow the Ingress controller" $surface) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $v.runtime.enabled $v.peer.enabled (empty $v.networkPolicy.ingress.peer) -}}
+    {{- fail "networkPolicy.ingress.peer must allow the configured peer traffic" -}}
+  {{- end -}}
+{{- end -}}
+{{- if $v.peer.enabled -}}
+  {{- if empty $v.peer.tlsSecretName -}}
+    {{- fail "peer.tlsSecretName is required when peer is enabled" -}}
+  {{- end -}}
+  {{- $ids := dict -}}
+  {{- $names := dict -}}
+  {{- $endpoints := dict -}}
+  {{- range $site := $v.peer.sites -}}
+    {{- $id := lower $site.id -}}
+    {{- if or (hasKey $ids $id) (hasKey $names $site.name) (hasKey $endpoints $site.endpoint) -}}
+      {{- fail "peer.sites requires distinct IDs, names and endpoints" -}}
+    {{- end -}}
+    {{- $_ := set $ids $id true -}}
+    {{- $_ := set $names $site.name true -}}
+    {{- $_ := set $endpoints $site.endpoint true -}}
+  {{- end -}}
+  {{- if not (and (hasKey $ids (lower $v.identity.siteId)) (hasKey $ids (lower $v.peer.initialPrimarySiteId))) -}}
+    {{- fail "peer.sites must include the local site and peer.initialPrimarySiteId" -}}
+  {{- end -}}
+  {{- if and $v.bootstrapAdmin.enabled (ne (lower $v.identity.siteId) (lower $v.peer.initialPrimarySiteId)) -}}
+    {{- fail "bootstrapAdmin is only supported on the initial primary peer site" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $runtimeEnv := list "HYDRA_DATABASE_DSN" "HYDRA_MASTER_KEYRING" -}}
+{{- $migrationEnv := list "HYDRA_MIGRATION_DSN" -}}
+{{- $bootstrapEnv := concat $runtimeEnv (list "HYDRA_BOOTSTRAP_LOGIN" "HYDRA_BOOTSTRAP_PASSWORD") -}}
+{{- $reserved := concat $migrationEnv $bootstrapEnv (list "HYDRA_POD_UID") -}}
+{{- $roles := dict "runtime" $runtimeEnv "migration" $migrationEnv "bootstrapAdmin" $bootstrapEnv -}}
+{{- range $role, $required := $roles -}}
+  {{- $workload := index $v $role -}}
+  {{- if $workload.enabled -}}
+    {{- $names := dict -}}
+    {{- range $entry := $workload.env -}}
+      {{- if hasKey $names $entry.name -}}
+        {{- fail (printf "%s.env lists %s more than once" $role $entry.name) -}}
+      {{- end -}}
+      {{- $_ := set $names $entry.name true -}}
+      {{- if and (has $entry.name $reserved) (not (has $entry.name $required)) -}}
+        {{- fail (printf "%s.env cannot supply %s" $role $entry.name) -}}
+      {{- end -}}
+      {{- if has $entry.name $required -}}
+        {{- $reference := get (default dict $entry.valueFrom) "secretKeyRef" | default dict -}}
+        {{- $validRef := and $reference.name $reference.key (not $reference.optional) -}}
+        {{- $validVaultRef := regexMatch "^vault:[^#[:space:]]+#[^#[:space:]]+$" (default "" $entry.value) -}}
+        {{- if not (or $validRef $validVaultRef) -}}
+          {{- fail (printf "%s.env %s requires a secretKeyRef or a vault: reference" $role $entry.name) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- range $name := $required -}}
+      {{- if not (hasKey $names $name) -}}
+        {{- fail (printf "%s.env must supply %s" $role $name) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

@@ -1,0 +1,12 @@
+{{- if and .Values.runtime.enabled .Values.pdb.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "s3-hydra.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "s3-hydra.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.pdb.minAvailable }}
+  selector:
+    matchLabels: {{ include "s3-hydra.runtimeSelector" . | nindent 6 }}
+{{- end }}

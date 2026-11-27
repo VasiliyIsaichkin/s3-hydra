@@ -1,0 +1,75 @@
+[package]
+name = "s3-hydra"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+build = "build.rs"
+
+[features]
+embedded-ui = []
+
+[dependencies]
+aes-gcm = "=0.11.1"
+argon2 = "=0.6.0"
+aws-sdk-s3 = { version = "=1.152.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x"] }
+aws-smithy-http-client = { version = "=1.5.0", features = ["rustls-ring"] }
+aws-smithy-runtime-api = { version = "=1.19.0", features = ["client"] }
+axum = "=0.8.9"
+async-trait = "=0.1.92"
+bytes = "=1.12.1"
+crc-fast = { version = "=1.10.0", default-features = false, features = ["std"] }
+futures-util = "=0.3.34"
+http-body-util = "=0.1.5"
+hyper-util = { version = "=0.1.21", features = ["server-auto", "tokio"] }
+md-5 = "=0.11.0"
+time = { version = "=0.3.55", features = ["formatting", "parsing"] }
+base64 = "=0.22.1"
+hmac = "=0.13.0"
+subtle = "=2.6.1"
+zeroize = "=1.9.1"
+clap = { version = "=4.6.2", features = ["derive"] }
+deadpool-postgres = "=0.14.2"
+getrandom = "=0.4.3"
+hyper = { version = "=1.12.0", features = ["server", "http1", "http2"] }
+prost = "=0.14.4"
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-webpki = { version = "=0.103.16", default-features = false, features = ["ring", "std"] }
+sha2 = "=0.11.1"
+s3s = { git = "https://github.com/Nugine/s3s", rev = "2465a82c5f072f5537c7b4221f047b772511ab37", default-features = false, features = ["http2", "tokio-timer"] }
+secrecy = "=0.10.3"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.150"
+thiserror = "=2.0.18"
+tokio = { version = "=1.53.3", features = ["macros", "rt-multi-thread", "net", "io-util", "io-std", "signal", "sync", "time", "process"] }
+tokio-postgres = { version = "=0.7.18", features = ["with-uuid-1", "with-serde_json-1"] }
+tokio-postgres-rustls = "=0.14.0"
+tonic = { version = "=0.14.8", features = ["tls-ring"] }
+tonic-prost = "=0.14.8"
+tokio-stream = { version = "=0.1.19", features = ["net"] }
+uuid = { version = "=1.24.0", features = ["serde", "v4"] }
+url = "=2.5.8"
+
+[build-dependencies]
+prost-build = "=0.14.4"
+protoc-bin-vendored = "=3.3.0"
+serde_json = "=1.0.150"
+tonic-prost-build = "=0.14.8"
+
+[dev-dependencies]
+protoc-bin-vendored = "=3.3.0"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.test]
+debug = 0
+incremental = false
+
+[profile.release]
+strip = "debuginfo"
+
+[lints.rust]
+unsafe_code = "deny"

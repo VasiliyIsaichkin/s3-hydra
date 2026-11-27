@@ -1,0 +1,1289 @@
+{
+  "schemaVersion": 1,
+  "operations": [
+    {
+      "operationId": "login",
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "roles": [
+        "anonymous"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "401",
+        "403",
+        "413",
+        "429",
+        "default"
+      ]
+    },
+    {
+      "operationId": "logout",
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [
+        "x-csrf-token"
+      ],
+      "responses": [
+        "204",
+        "401",
+        "403",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getSession",
+      "method": "GET",
+      "path": "/api/v1/auth/session",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "401",
+        "default"
+      ]
+    },
+    {
+      "operationId": "changeOwnPassword",
+      "method": "POST",
+      "path": "/api/v1/auth/password",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "204",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getSnapshot",
+      "method": "GET",
+      "path": "/api/v1/snapshot",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getStatus",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listSites",
+      "method": "GET",
+      "path": "/api/v1/sites",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "createSite",
+      "method": "POST",
+      "path": "/api/v1/sites",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "201",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getSite",
+      "method": "GET",
+      "path": "/api/v1/sites/{id}",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateSite",
+      "method": "PATCH",
+      "path": "/api/v1/sites/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "assignPrimarySite",
+      "method": "POST",
+      "path": "/api/v1/sites/{id}/primary",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getMultipartOwnership",
+      "method": "GET",
+      "path": "/api/v1/uploads/{id}",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "handoffMultipartOwnership",
+      "method": "POST",
+      "path": "/api/v1/uploads/{id}/handoff",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getS3ReconstructionStatus",
+      "method": "GET",
+      "path": "/api/v1/recovery/s3",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "createS3RecoveryPreview",
+      "method": "POST",
+      "path": "/api/v1/recovery/s3/previews",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getS3RecoveryPreview",
+      "method": "GET",
+      "path": "/api/v1/recovery/s3/previews/{id}",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listS3RecoveryConflicts",
+      "method": "GET",
+      "path": "/api/v1/recovery/s3/previews/{id}/conflicts",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "resolveS3RecoveryConflict",
+      "method": "POST",
+      "path": "/api/v1/recovery/s3/previews/{id}/resolutions",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "applyS3RecoveryPreview",
+      "method": "POST",
+      "path": "/api/v1/recovery/s3/previews/{id}/apply",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listRecoverySnapshots",
+      "method": "GET",
+      "path": "/api/v1/snapshots",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "409",
+        "default"
+      ]
+    },
+    {
+      "operationId": "createRecoverySnapshot",
+      "method": "POST",
+      "path": "/api/v1/snapshots",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getRecoverySnapshot",
+      "method": "GET",
+      "path": "/api/v1/snapshots/{id}",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getRecoveryCompaction",
+      "method": "GET",
+      "path": "/api/v1/recovery/compaction",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "runRecoveryCompaction",
+      "method": "POST",
+      "path": "/api/v1/recovery/compaction",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "replaceDiscardedPeerDatabase",
+      "method": "POST",
+      "path": "/api/v1/sites/{id}/replacement",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getRejoinOptions",
+      "method": "GET",
+      "path": "/api/v1/sites/{id}/rejoin",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "chooseRejoin",
+      "method": "POST",
+      "path": "/api/v1/sites/{id}/rejoin",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listBuckets",
+      "method": "GET",
+      "path": "/api/v1/buckets",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "createBucket",
+      "method": "POST",
+      "path": "/api/v1/buckets",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "201",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getBucket",
+      "method": "GET",
+      "path": "/api/v1/buckets/{id}",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateBucket",
+      "method": "PATCH",
+      "path": "/api/v1/buckets/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "deleteBucketConfiguration",
+      "method": "DELETE",
+      "path": "/api/v1/buckets/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "204",
+        "409",
+        "412",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getBucketPolicy",
+      "method": "GET",
+      "path": "/api/v1/buckets/{id}/policy",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateBucketPolicy",
+      "method": "PATCH",
+      "path": "/api/v1/buckets/{id}/policy",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listBucketSources",
+      "method": "GET",
+      "path": "/api/v1/buckets/{id}/sources",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "attachSource",
+      "method": "POST",
+      "path": "/api/v1/buckets/{id}/sources",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getSourceBinding",
+      "method": "GET",
+      "path": "/api/v1/buckets/{id}/sources/{sourceId}",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateSourceBinding",
+      "method": "PATCH",
+      "path": "/api/v1/buckets/{id}/sources/{sourceId}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "detachSource",
+      "method": "DELETE",
+      "path": "/api/v1/buckets/{id}/sources/{sourceId}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "reconcileSourceBinding",
+      "method": "POST",
+      "path": "/api/v1/buckets/{id}/sources/{sourceId}/reconcile",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listSources",
+      "method": "GET",
+      "path": "/api/v1/sources",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "createSource",
+      "method": "POST",
+      "path": "/api/v1/sources",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getSource",
+      "method": "GET",
+      "path": "/api/v1/sources/{id}",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateSource",
+      "method": "PATCH",
+      "path": "/api/v1/sources/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getSourceCapabilities",
+      "method": "GET",
+      "path": "/api/v1/sources/{id}/capabilities",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "rerunSourceDiagnostics",
+      "method": "POST",
+      "path": "/api/v1/sources/{id}/diagnostics",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "412",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listPrincipals",
+      "method": "GET",
+      "path": "/api/v1/principals",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "createPrincipal",
+      "method": "POST",
+      "path": "/api/v1/principals",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "201",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getPrincipal",
+      "method": "GET",
+      "path": "/api/v1/principals/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updatePrincipal",
+      "method": "PATCH",
+      "path": "/api/v1/principals/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "deletePrincipal",
+      "method": "DELETE",
+      "path": "/api/v1/principals/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "204",
+        "412",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listKeys",
+      "method": "GET",
+      "path": "/api/v1/keys",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "createKey",
+      "method": "POST",
+      "path": "/api/v1/keys",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "201",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getKey",
+      "method": "GET",
+      "path": "/api/v1/keys/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateKey",
+      "method": "PATCH",
+      "path": "/api/v1/keys/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "revokeKey",
+      "method": "DELETE",
+      "path": "/api/v1/keys/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "204",
+        "412",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "revealKey",
+      "method": "POST",
+      "path": "/api/v1/keys/{id}/reveal",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listCredentials",
+      "method": "GET",
+      "path": "/api/v1/credentials",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "importCredential",
+      "method": "POST",
+      "path": "/api/v1/credentials",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "201",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getCredential",
+      "method": "GET",
+      "path": "/api/v1/credentials/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateCredential",
+      "method": "PATCH",
+      "path": "/api/v1/credentials/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "202",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "deleteCredential",
+      "method": "DELETE",
+      "path": "/api/v1/credentials/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "204",
+        "409",
+        "412",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "revealCredential",
+      "method": "POST",
+      "path": "/api/v1/credentials/{id}/reveal",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listUsers",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "createUser",
+      "method": "POST",
+      "path": "/api/v1/users",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "201",
+        "409",
+        "413",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getUser",
+      "method": "GET",
+      "path": "/api/v1/users/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateUser",
+      "method": "PATCH",
+      "path": "/api/v1/users/{id}",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "resetUserPassword",
+      "method": "POST",
+      "path": "/api/v1/users/{id}/password",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "204",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getSettings",
+      "method": "GET",
+      "path": "/api/v1/settings",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "updateSettings",
+      "method": "PATCH",
+      "path": "/api/v1/settings",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [
+        "if-match",
+        "idempotency-key",
+        "x-csrf-token"
+      ],
+      "responses": [
+        "200",
+        "409",
+        "412",
+        "413",
+        "428",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listOperations",
+      "method": "GET",
+      "path": "/api/v1/operations",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "getOperation",
+      "method": "GET",
+      "path": "/api/v1/operations/{id}",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listCapabilitySummaries",
+      "method": "GET",
+      "path": "/api/v1/capabilities",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "listAudit",
+      "method": "GET",
+      "path": "/api/v1/audit",
+      "roles": [
+        "full_access"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "default"
+      ]
+    },
+    {
+      "operationId": "subscribeEvents",
+      "method": "GET",
+      "path": "/api/v1/events",
+      "roles": [
+        "full_access",
+        "read_only"
+      ],
+      "requiredHeaders": [],
+      "responses": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "429",
+        "503",
+        "default"
+      ]
+    }
+  ]
+}

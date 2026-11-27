@@ -1,0 +1,488 @@
+{
+  "schemaVersion": 1,
+  "stage": "P13",
+  "seed": 1313,
+  "scope": "owned local recovery, no providers/load/deploy/UI claims",
+  "required": [
+    "T13:generation:late_native_finalize",
+    "T13:generation:two_instances_restart",
+    "T13:generation:commit_unknown",
+    "T13:generation:revoke_during_switch",
+    "T13:generation:consistent_read",
+    "T13:snapshot:mvcc_barrier",
+    "T13:snapshot:unpublished_fact",
+    "T13:snapshot:applied_above_hole",
+    "T13:snapshot:third_origin",
+    "T13:snapshot:action_group",
+    "T13:snapshot:multipart_unknown",
+    "T13:snapshot:hash_vectors",
+    "T13:snapshot:export_crash_timeout_capacity",
+    "T13:transfer:corrupt_duplicate_reorder",
+    "T13:transfer:oversize",
+    "T13:transfer:identity_grant",
+    "T13:transfer:key_aad_schema",
+    "T13:transfer:resume_restart",
+    "T13:transfer:stale_owner",
+    "T13:transfer:unauthorized_export",
+    "T13:rejoin:threshold_boundary",
+    "T13:rejoin:overlay_put_delete",
+    "T13:rejoin:overlay_security_config",
+    "T13:rejoin:overlay_multipart",
+    "T13:rejoin:journal_gap_epoch",
+    "T13:rejoin:switch_ack_crash",
+    "T13:rejoin:source_outage_not_site",
+    "T13:reconcile:full_objects_versions",
+    "T13:reconcile:paging_corrupt_cursor",
+    "T13:reconcile:throttle_forbidden",
+    "T13:reconcile:config_generation",
+    "T13:reconcile:concurrent_mutations",
+    "T13:reconcile:on_off_baseline",
+    "T13:reconcile:source_outage",
+    "T13:reconcile:foreground_order",
+    "T13:bootstrap:populated_baseline",
+    "T13:bootstrap:immutable_legacy",
+    "T13:bootstrap:fresh_replacement_id",
+    "T13:bootstrap:retired_identity",
+    "T13:bootstrap:late_origin_ordinal",
+    "T13:bootstrap:primary_assignment",
+    "T13:bootstrap:replacement_gc_pins",
+    "T13:s3_only:all_pg_lost",
+    "T13:s3_only:readonly_preview",
+    "T13:s3_only:three_policies",
+    "T13:s3_only:manual_resolution",
+    "T13:s3_only:stale_preview",
+    "T13:s3_only:versions_markers_metadata_keys",
+    "T13:s3_only:unknown_mpu_protection",
+    "T13:s3_only:unversioned_confirmation",
+    "T13:s3_only:restart_apply",
+    "T13:s3_only:roles",
+    "T13:compaction:received_not_applied",
+    "T13:compaction:offline_pins",
+    "T13:compaction:semantic_pins",
+    "T13:compaction:empty_floor_restart",
+    "T13:compaction:old_cursor_event",
+    "T13:compaction:clock_watermark",
+    "T13:compaction:export_publication_pin_races",
+    "T13:compaction:capacity_backpressure",
+    "T13:acceptance:native_10000",
+    "T13:acceptance:metadata_100000",
+    "T13:acceptance:foreground",
+    "T13:acceptance:source_stability",
+    "T13:acceptance:binary_stability",
+    "T13:acceptance:static",
+    "T13:acceptance:canaries",
+    "T13:acceptance:migrations",
+    "T13:acceptance:cleanup"
+  ],
+  "regression": [
+    {
+      "stage": "P05",
+      "target": "s05_s3_api",
+      "filter": "read::t05_read_logical_headers_range_and_conditions",
+      "required": [
+        "read::t05_read_logical_headers_range_and_conditions"
+      ]
+    },
+    {
+      "stage": "P06",
+      "target": "s06_fanout",
+      "filter": "fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second",
+      "required": [
+        "fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second"
+      ]
+    },
+    {
+      "stage": "P06",
+      "target": "s06_fanout",
+      "filter": "delete::t06_delete_acks_with_one_source_and_replays_tombstone_after_restart",
+      "required": [
+        "delete::t06_delete_acks_with_one_source_and_replays_tombstone_after_restart"
+      ]
+    },
+    {
+      "stage": "P07",
+      "target": "s07_versions_mutations",
+      "filter": "copy_scope::t07_version_copy_selects_history_and_returns_logical_source_version",
+      "required": [
+        "copy_scope::t07_version_copy_selects_history_and_returns_logical_source_version"
+      ]
+    },
+    {
+      "stage": "P08",
+      "target": "s08_multipart",
+      "filter": "completion::t08_complete_two_parts_exact_bytes_metadata_and_same_manifest_retry",
+      "required": [
+        "completion::t08_complete_two_parts_exact_bytes_metadata_and_same_manifest_retry"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "external::t09_on_accepts_external_put_overwrite_and_delete_once",
+      "required": [
+        "external::t09_on_accepts_external_put_overwrite_and_delete_once"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "authority::t09_off_restores_known_bytes_metadata_and_tombstones_without_touching_unknown",
+      "required": [
+        "authority::t09_off_restores_known_bytes_metadata_and_tombstones_without_touching_unknown"
+      ]
+    },
+    {
+      "stage": "P10_SITE",
+      "target": "s10_multiinstance",
+      "filter": "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+      "required": [
+        "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure"
+      ]
+    },
+    {
+      "stage": "P08",
+      "target": "s08_multipart",
+      "filter": "copy_scope::t08_copy_cross_bucket_scopes_are_persisted_and_revocation_is_rechecked",
+      "required": [
+        "copy_scope::t08_copy_cross_bucket_scopes_are_persisted_and_revocation_is_rechecked"
+      ]
+    },
+    {
+      "stage": "P08",
+      "target": "s08_multipart",
+      "filter": "completion_races::t08_complete_abort_orders_and_two_completes_are_serialized",
+      "required": [
+        "completion_races::t08_complete_abort_orders_and_two_completes_are_serialized"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "policies::t09_policy_fixture_partial_denial_and_unknown_outcome_remain_durable",
+      "required": [
+        "policies::t09_policy_fixture_partial_denial_and_unknown_outcome_remain_durable"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "recovery_controls::t09_native_policy_late_receipt_is_saved_but_old_generation_is_never_applied",
+      "required": [
+        "recovery_controls::t09_native_policy_late_receipt_is_saved_but_old_generation_is_never_applied"
+      ]
+    }
+  ],
+  "proofs": {
+    "T13:generation:late_native_finalize": [
+      "RUST:native_cutover::p13_actual_native_put_survives_cutover_and_pg_finalize_failure_without_replay",
+      "RUST:native_cutover::p13_actual_native_copy_survives_cutover_and_pg_finalize_failure_without_replay",
+      "RUST:native_cutover::p13_actual_native_delete_survives_cutover_and_pg_finalize_failure_without_replay",
+      "HTTP:complete_boundary",
+      "HTTP:create_boundary",
+      "HTTP:part_boundary",
+      "HTTP:abort_boundary",
+      "RUST:aux_restore::p13_foreground_create_accepts_the_same_result_already_adopted_by_resolver_without_replay",
+      "RUST:aux_restore::p13_restoring_an_already_recorded_old_part_does_not_replace_newer_native_mapping",
+      "RUST:receipts::p13_foreground_put_accepts_the_exact_native_receipt_already_restored_without_replay",
+      "RUST:receipts::p13_foreground_delete_accepts_the_exact_native_receipt_already_restored_without_replay",
+      "RUST:receipts::p13_foreground_complete_accepts_the_exact_transport_receipt_already_restored_without_replay",
+      "RUST:aux_deadlock::p13_aux_restore_does_not_hold_projection_facts_while_waiting_for_the_next_source"
+    ],
+    "T13:generation:two_instances_restart": [
+      "RUST:projection::p13_expired_partial_clone_restarts_with_a_new_mvcc_view_and_token",
+      "HTTP:P12:autonomousFailures"
+    ],
+    "T13:generation:commit_unknown": [
+      "RUST:recovery_controls::p13_activation_retry_resolves_the_durable_result_without_switching_twice",
+      "RUST:receipts::p13_native_receipt_survives_cutover_and_failed_metadata_finalize"
+    ],
+    "T13:generation:revoke_during_switch": [
+      "RUST:projection::p13_overlay_preserves_authorization_generation_exactly",
+      "RUST:merge::p13_snapshot_merge_uses_semantics_and_preserves_a_later_local_revocation"
+    ],
+    "T13:generation:consistent_read": [
+      "RUST:cache::p13_sdk_cache_does_not_reuse_equal_counters_from_another_projection",
+      "HTTP:P12:autonomousReads"
+    ],
+    "T13:snapshot:mvcc_barrier": [
+      "RUST:snapshot::p13_export_uses_one_mvcc_view_and_preserves_unpublished_bytes"
+    ],
+    "T13:snapshot:unpublished_fact": [
+      "RUST:snapshot::p13_export_uses_one_mvcc_view_and_preserves_unpublished_bytes"
+    ],
+    "T13:snapshot:applied_above_hole": [
+      "RUST:snapshot::p13_export_preserves_third_party_origin_and_applied_above_a_hole",
+      "RUST:recovery_gaps::p13_pending_snapshot_fact_retries_after_activation_without_raw_envelope_or_echo",
+      "RUST:frontier::p13_snapshot_checkpoint_does_not_invent_raw_received_or_applied_bytes"
+    ],
+    "T13:snapshot:third_origin": [
+      "RUST:snapshot::p13_export_preserves_third_party_origin_and_applied_above_a_hole",
+      "RUST:third_origin::p13_third_origin_mtls_fact_keeps_its_author_and_coverage_when_exported_by_another_site"
+    ],
+    "T13:snapshot:action_group": [
+      "RUST:snapshot::p13_export_contains_cipher_envelopes_and_no_provider_plaintext",
+      "RUST:blocked_control::p13_fresh_snapshot_keeps_a_blocked_control_without_selecting_or_reapplying_it",
+      "RUST:admin_projection::p13_fresh_snapshot_waits_for_the_admin_group_without_accepting_an_adminless_snapshot",
+      "RUST:merge::p13_snapshot_merge_uses_semantics_and_preserves_a_later_local_revocation"
+    ],
+    "T13:snapshot:multipart_unknown": [
+      "RUST:snapshot_native::p13_snapshot_preserves_native_unknowns_receipts_and_zero_part_mpu",
+      "RUST:snapshot_native::p13_snapshot_carries_inert_auxiliary_native_intents_and_receipts",
+      "RUST:foreign_aux::p13_foreign_auxiliary_receipt_restores_truth_without_reauthoring_the_shadow_session"
+    ],
+    "T13:snapshot:hash_vectors": [
+      "RUST:snapshot::p13_snapshot_hashes_match_independent_bun_vectors"
+    ],
+    "T13:snapshot:export_crash_timeout_capacity": [
+      "RUST:recovery_controls::p13_export_timeout_marks_the_lost_mvcc_view_unusable_without_waiting_for_cleanup",
+      "RUST:recovery_controls::p13_failed_export_releases_staging_capacity_and_keeps_source_events",
+      "RUST:worker::p13_worker_reclaims_a_lost_export_without_discarding_a_resumable_import"
+    ],
+    "T13:transfer:corrupt_duplicate_reorder": [
+      "RUST:transfer::p13_import_is_resumable_ordered_and_inert_until_verified"
+    ],
+    "T13:transfer:oversize": [
+      "RUST:manifest_contract::p13_seal_budget_includes_hash_fields_and_the_next_chunk_number",
+      "RUST:transfer::p13_snapshot_codec_bounds_repeated_fields_before_prost_allocations",
+      "RUST:manifest_contract::p13_import_rejects_hash_valid_ambiguous_or_unbounded_manifest_frontiers_before_staging"
+    ],
+    "T13:transfer:identity_grant": [
+      "RUST:transfer::p13_snapshot_grant_is_bound_to_recipient_operation_and_manifest",
+      "RUST:retired::p13_retired_identity_is_denied_on_every_rpc_even_on_an_existing_mtls_connection"
+    ],
+    "T13:transfer:key_aad_schema": [
+      "RUST:recovery_gaps::p13_cipher_rotation_requires_only_the_selected_key_and_authenticates_its_tag",
+      "RUST:manifest_contract::p13_import_rejects_hash_valid_ambiguous_or_unbounded_manifest_frontiers_before_staging"
+    ],
+    "T13:transfer:resume_restart": [
+      "RUST:network::p13_mtls_snapshot_stream_requires_grant_and_survives_a_client_restart",
+      "RUST:transfer::p13_import_is_resumable_ordered_and_inert_until_verified"
+    ],
+    "T13:transfer:stale_owner": [
+      "RUST:transfer::p13_import_rejects_wrong_installation_donor_and_old_owner",
+      "RUST:projection::p13_expired_partial_clone_restarts_with_a_new_mvcc_view_and_token"
+    ],
+    "T13:transfer:unauthorized_export": [
+      "RUST:transfer::p13_snapshot_grant_is_bound_to_recipient_operation_and_manifest"
+    ],
+    "T13:rejoin:threshold_boundary": [
+      "RUST:operations::p13_absence_threshold_is_inclusive_and_not_a_source_health_timer"
+    ],
+    "T13:rejoin:overlay_put_delete": [
+      "RUST:projection::p13_local_fork_preserves_operations_and_concurrent_changes",
+      "HTTP:intact_snapshot_rejoin"
+    ],
+    "T13:rejoin:overlay_security_config": [
+      "RUST:merge::p13_snapshot_merge_uses_semantics_and_preserves_a_later_local_revocation",
+      "RUST:recovery_gaps::p13_cipher_rotation_requires_only_the_selected_key_and_authenticates_its_tag"
+    ],
+    "T13:rejoin:overlay_multipart": [
+      "RUST:snapshot_native::p13_snapshot_preserves_native_unknowns_receipts_and_zero_part_mpu",
+      "HTTP:rejoin_multipart_overlay",
+      "RUST:local_multipart::p13_old_self_origin_multipart_fact_cannot_replace_newer_local_overlay"
+    ],
+    "T13:rejoin:journal_gap_epoch": [
+      "RUST:journal_rejoin::p13_journal_offer_proves_the_retained_epoch_without_creating_a_snapshot",
+      "RUST:journal_rejoin::p13_journal_refusal_terminates_the_decision_without_falling_back_to_snapshot",
+      "RUST:epoch_binding::p13_snapshot_recovery_binds_the_first_batch_to_the_declared_recipient_epoch"
+    ],
+    "T13:rejoin:switch_ack_crash": [
+      "RUST:recovery_controls::p13_activation_retry_resolves_the_durable_result_without_switching_twice",
+      "RUST:network::p13_new_integrity_gate_blocks_candidate_receive_and_cutover",
+      "HTTP:switch_ack_crash"
+    ],
+    "T13:rejoin:source_outage_not_site": [
+      "RUST:operations::p13_absence_threshold_is_inclusive_and_not_a_source_health_timer",
+      "RUST:reconcile::p13_rejoin_one_unavailable_binding_does_not_starve_other_native_walks"
+    ],
+    "T13:reconcile:full_objects_versions": [
+      "RUST:reconcile::p13_rejoin_versioned_on_keeps_equal_payload_versions_and_delete_markers",
+      "RUST:reconcile::p13_rejoin_versioned_off_enumerates_all_versions_and_markers_without_importing",
+      "HTTP:full_source_walk_checkpoint"
+    ],
+    "T13:reconcile:paging_corrupt_cursor": [
+      "RUST:reconcile_faults::p13_rejoin_repeated_cursor_and_corrupt_xml_never_complete_a_walk_or_infer_a_delete"
+    ],
+    "T13:reconcile:throttle_forbidden": [
+      "RUST:reconcile_faults::p13_rejoin_throttle_and_forbidden_preserve_pending_and_adjust_pacing"
+    ],
+    "T13:reconcile:config_generation": [
+      "RUST:reconcile::p13_rejoin_input_generation_change_restarts_only_the_affected_binding",
+      "RUST:network::p13_checkpoint_input_change_returns_to_reconcile_instead_of_deferring_forever"
+    ],
+    "T13:reconcile:concurrent_mutations": [
+      "RUST:reconcile::p13_rejoin_accounts_late_catalog_changes_without_restarting_the_native_walk",
+      "RUST:reconcile::p13_rejoin_observer_continues_between_parent_claims_but_rejects_a_stale_decision",
+      "HTTP:intact_snapshot_rejoin"
+    ],
+    "T13:reconcile:on_off_baseline": [
+      "RUST:observer_snapshot::p13_snapshot_restores_a_missing_observer_baseline_and_excluded_keys",
+      "RUST:observer_snapshot::p13_snapshot_preserves_an_existing_local_observer_baseline",
+      "RUST:reconcile::p13_rejoin_reconciliation_enumerates_a_real_native_source_and_accepts_on_changes",
+      "RUST:reconcile::p13_rejoin_off_still_enumerates_native_namespace_without_importing_unknown_keys"
+    ],
+    "T13:reconcile:source_outage": [
+      "RUST:reconcile::p13_rejoin_one_unavailable_binding_does_not_starve_other_native_walks"
+    ],
+    "T13:reconcile:foreground_order": [
+      "HTTP:P12:autonomousReads"
+    ],
+    "T13:bootstrap:populated_baseline": [
+      "RUST:bootstrap_baseline::p13_accumulated_baseline_preserves_object_clock_ids_properties_and_restarts_without_native_work"
+    ],
+    "T13:bootstrap:immutable_legacy": [
+      "RUST:bootstrap::p13_accumulated_bootstrap_is_explicit_fences_old_runtime_and_preserves_legacy_bytes"
+    ],
+    "T13:bootstrap:fresh_replacement_id": [
+      "RUST:recovery_gaps::p13_fresh_identity_restores_retired_origin_history_without_reusing_its_ordinal_or_epoch",
+      "HTTP:fresh_c_identity_join"
+    ],
+    "T13:bootstrap:retired_identity": [
+      "RUST:retired::p13_retired_identity_is_denied_on_every_rpc_even_on_an_existing_mtls_connection",
+      "RUST:retired_receipt::p13_historical_retired_resolution_receipt_preserves_author_without_acknowledging_new_identity",
+      "RUST:retired_policy::p13_historical_policy_barrier_keeps_retired_history_without_gating_a_new_roster_or_cancelling_current_work"
+    ],
+    "T13:bootstrap:late_origin_ordinal": [
+      "RUST:recovery_gaps::p13_fresh_identity_restores_retired_origin_history_without_reusing_its_ordinal_or_epoch"
+    ],
+    "T13:bootstrap:primary_assignment": [
+      "RUST:replacement::p13_site_replacement_retires_only_the_named_identity_and_never_promotes_primary_implicitly",
+      "HTTP:P12:autonomousControl"
+    ],
+    "T13:bootstrap:replacement_gc_pins": [
+      "RUST:replacement::p13_replacement_checkpoint_releases_only_the_proven_retired_delivery_range"
+    ],
+    "T13:s3_only:all_pg_lost": [
+      "HTTP:all_pg_lost"
+    ],
+    "T13:s3_only:readonly_preview": [
+      "RUST:s3_preview::p13_s3_only_preview_reads_owned_native_data_but_never_imports_or_changes_it",
+      "HTTP:all_pg_readonly_preview"
+    ],
+    "T13:s3_only:three_policies": [
+      "RUST:s3_policies::p13_s3_recovery_all_three_policies_manual_http_and_explicit_unversioned_loss_confirmation"
+    ],
+    "T13:s3_only:manual_resolution": [
+      "RUST:s3_policies::p13_s3_recovery_all_three_policies_manual_http_and_explicit_unversioned_loss_confirmation"
+    ],
+    "T13:s3_only:stale_preview": [
+      "RUST:s3_preview::p13_s3_only_stale_preview_keeps_catalog_inert_without_overwriting_the_new_native_object"
+    ],
+    "T13:s3_only:versions_markers_metadata_keys": [
+      "RUST:s3_history::p13_s3_reconstruction_keeps_identical_versions_markers_and_resumes_each_page_on_a_new_worker",
+      "RUST:s3_preview::p13_s3_only_apply_publishes_a_verified_catalog_and_preserves_foreign_mpu"
+    ],
+    "T13:s3_only:unknown_mpu_protection": [
+      "RUST:s3_preview::p13_s3_only_apply_publishes_a_verified_catalog_and_preserves_foreign_mpu",
+      "HTTP:all_pg_unknown_mpu"
+    ],
+    "T13:s3_only:unversioned_confirmation": [
+      "RUST:s3_policies::p13_s3_recovery_all_three_policies_manual_http_and_explicit_unversioned_loss_confirmation"
+    ],
+    "T13:s3_only:restart_apply": [
+      "RUST:s3_history::p13_s3_reconstruction_keeps_identical_versions_markers_and_resumes_each_page_on_a_new_worker",
+      "HTTP:s3_apply_hard_kill"
+    ],
+    "T13:s3_only:roles": [
+      "RUST:api::p13_s3_recovery_management_is_readable_without_secrets_and_requires_full_access_for_actions"
+    ],
+    "T13:compaction:received_not_applied": [
+      "RUST:compaction::p13_compaction_needs_applied_ack_snapshot_and_age_and_keeps_empty_floor"
+    ],
+    "T13:compaction:offline_pins": [
+      "RUST:compaction::p13_expired_journal_access_does_not_discard_unacknowledged_replay_obligations",
+      "RUST:replacement::p13_replacement_checkpoint_releases_only_the_proven_retired_delivery_range"
+    ],
+    "T13:compaction:semantic_pins": [
+      "RUST:snapshot::p13_new_snapshot_keeps_its_semantic_base_after_transport_deletion",
+      "RUST:worker::p13_compaction_pin_is_reported_as_blocked_and_success_clears_the_old_error"
+    ],
+    "T13:compaction:empty_floor_restart": [
+      "RUST:compaction::p13_compaction_needs_applied_ack_snapshot_and_age_and_keeps_empty_floor",
+      "RUST:worker::p13_compaction_worker_drains_multiple_bounded_pages_with_durable_totals"
+    ],
+    "T13:compaction:old_cursor_event": [
+      "RUST:compaction::p13_inbox_gc_retains_pending_facts_and_recognizes_old_duplicates"
+    ],
+    "T13:compaction:clock_watermark": [
+      "RUST:compaction::p13_compacted_clock_watermark_survives_restart_without_reusing_an_old_clock"
+    ],
+    "T13:compaction:export_publication_pin_races": [
+      "RUST:snapshot_lifecycle::p13_export_pins_each_semantic_base_until_its_new_manifest_is_sealed",
+      "RUST:recovery_gaps::p13_failed_empty_export_releases_the_base_pin_after_mvcc_is_lost"
+    ],
+    "T13:compaction:capacity_backpressure": [
+      "RUST:recovery_controls::p13_failed_export_releases_staging_capacity_and_keeps_source_events",
+      "RUST:snapshot_lifecycle::p13_superseded_unpinned_export_releases_chunks_and_capacity_without_retiring_latest_base",
+      "RUST:snapshot_lifecycle::p13_completed_import_is_reclaimed_only_after_semantic_export_and_no_pending_facts"
+    ],
+    "T13:acceptance:native_10000": [
+      "RUST:reconcile::p13_native_10000_objects_walk_is_bounded_and_off_does_not_import_unknown_keys"
+    ],
+    "T13:acceptance:metadata_100000": [
+      "RUST:scale::p13_metadata_100000_records_stage_verify_with_one_bounded_chunk_and_independent_oracle"
+    ],
+    "T13:acceptance:foreground": [
+      "HTTP:P12:autonomousForeground",
+      "HTTP:P12:autonomousMultipart",
+      "HTTP:P12:autonomousConflicts",
+      "HTTP:replicated_policy_first_multipart",
+      "REGRESSION:P05:read::t05_read_logical_headers_range_and_conditions",
+      "REGRESSION:P06:fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second",
+      "REGRESSION:P06:delete::t06_delete_acks_with_one_source_and_replays_tombstone_after_restart",
+      "REGRESSION:P07:copy_scope::t07_version_copy_selects_history_and_returns_logical_source_version",
+      "REGRESSION:P08:completion::t08_complete_two_parts_exact_bytes_metadata_and_same_manifest_retry",
+      "REGRESSION:P09:external::t09_on_accepts_external_put_overwrite_and_delete_once",
+      "REGRESSION:P09:authority::t09_off_restores_known_bytes_metadata_and_tombstones_without_touching_unknown",
+      "REGRESSION:P10_SITE:resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+      "REGRESSION:P08:copy_scope::t08_copy_cross_bucket_scopes_are_persisted_and_revocation_is_rechecked",
+      "REGRESSION:P08:completion_races::t08_complete_abort_orders_and_two_completes_are_serialized",
+      "REGRESSION:P09:policies::t09_policy_fixture_partial_denial_and_unknown_outcome_remain_durable",
+      "REGRESSION:P09:recovery_controls::t09_native_policy_late_receipt_is_saved_but_old_generation_is_never_applied",
+      "PEER_REGRESSION:s11_replication:journal::p11_atomic_formats_publication_and_legacy_immutability",
+      "PEER_REGRESSION:s11_replication:apply::p11_dependency_groups_and_frontiers",
+      "PEER_REGRESSION:s11_replication:catalog::p11_versions_aliases_tombstones_and_stale_facts",
+      "PEER_REGRESSION:s11_replication:multipart::p11_multipart_context_checksums_and_unknown_outcomes",
+      "PEER_REGRESSION:s12_autonomy:heads::p12_resolution_receipt_cannot_regress_after_reordered_delivery",
+      "PEER_REGRESSION:s12_autonomy:heads::p12_heads_merge_and_remote_execution_are_idempotent",
+      "PEER_REGRESSION:s12_autonomy:multipart::p12_handoff_closes_dispatch_and_unknown_never_expires_into_grant"
+    ],
+    "T13:acceptance:source_stability": [
+      "GUARD:SOURCE_STABILITY"
+    ],
+    "T13:acceptance:binary_stability": [
+      "GUARD:BINARY_STABILITY"
+    ],
+    "T13:acceptance:static": [
+      "GUARD:STATIC"
+    ],
+    "T13:acceptance:canaries": [
+      "GUARD:CANARIES"
+    ],
+    "T13:acceptance:migrations": [
+      "GUARD:MIGRATIONS"
+    ],
+    "T13:acceptance:cleanup": [
+      "GUARD:CLEANUP"
+    ]
+  },
+  "peerRegression": [
+    {
+      "target": "s11_replication",
+      "required": [
+        "journal::p11_atomic_formats_publication_and_legacy_immutability",
+        "apply::p11_dependency_groups_and_frontiers",
+        "catalog::p11_versions_aliases_tombstones_and_stale_facts",
+        "multipart::p11_multipart_context_checksums_and_unknown_outcomes"
+      ]
+    },
+    {
+      "target": "s12_autonomy",
+      "required": [
+        "heads::p12_resolution_receipt_cannot_regress_after_reordered_delivery",
+        "heads::p12_heads_merge_and_remote_execution_are_idempotent",
+        "multipart::p12_handoff_closes_dispatch_and_unknown_never_expires_into_grant"
+      ]
+    }
+  ]
+}

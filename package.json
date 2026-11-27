@@ -1,0 +1,50 @@
+{
+	"name": "s3-hydra-checks",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"scripts": {
+		"format": "bun run format:rust && bun run format:ts",
+		"format:check": "bun run format:rust:check && bun run format:ts:check",
+		"check:format": "bun run format:check",
+		"format:rust": "cargo fmt --all",
+		"format:rust:check": "cargo fmt --all -- --check",
+		"format:ts": "bun tools/formatter/src/formatter.cli.ts --write tools checks/docs ui package.json tsconfig.json",
+		"format:ts:check": "bun tools/formatter/src/formatter.cli.ts tools checks/docs ui package.json tsconfig.json",
+		"lab": "bun tools/lab/cli.ts",
+		"check:ui": "bun run --cwd ui check",
+		"test:ui": "bun test ui/tests",
+		"build:ui": "bun run --cwd ui build",
+		"build:app": "bun run build:ui && cargo build --locked --features embedded-ui",
+		"release:check": "bun tools/release/version.ts check",
+		"release:version": "bun tools/release/version.ts set",
+		"check:lab": "bun test tools/lab",
+		"check:password-replay": "bun tools/lab/password-replay.ts",
+		"check:sources-local": "bun tools/lab/source-local.ts",
+		"check:openapi": "bun tools/contracts/openapi.ts",
+		"generate:types": "bun tools/contracts/generate.ts",
+		"check:generated": "bun tools/contracts/generate.ts --check",
+		"check:p00": "bun test tools/contracts",
+		"check:dependencies": "bun tools/contracts/dependencies.ts",
+		"check:docs": "bun run check:contracts",
+		"check:contracts": "bun test checks/docs",
+		"check:signer": "bun test checks/s3s/sigv4.test.ts",
+		"check:types": "bun node_modules/typescript/bin/tsc --noEmit",
+		"check:compat": "bun node_modules/typescript/bin/tsc --project tools/compat",
+		"check:upstream": "bun checks/s3s/upstream.ts",
+		"check:http": "bun checks/s3s/run.ts"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "4.14.1",
+		"@redocly/cli": "2.71.2",
+		"@types/bun": "1.4.4",
+		"playwright": "1.65.1",
+		"playwright-core": "1.65.1",
+		"typescript": "7.0.2"
+	},
+	"workspaces": [
+		"tools/formatter",
+		"ui"
+	]
+}

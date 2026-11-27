@@ -1,0 +1,157 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.names.outputs.version }}
+      image: ${{ steps.names.outputs.image }}
+      candidate: ${{ steps.store.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v3.14.1
+      - name: Require a verified SemVer commit
+        id: names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(bun tools/release/version.ts check "$GITHUB_REF_NAME")
+          revision=$(git rev-parse HEAD)
+          test "$(git rev-parse "$GITHUB_SHA^{commit}")" = "$revision"
+          git merge-base --is-ancestor "$revision" origin/master
+          verified=$(gh run list --workflow verify.yml --branch master --commit "$revision" --event push --status success --json conclusion --jq 'length')
+          test "$verified" -gt 0
+          test "${GITHUB_REPOSITORY##*/}" = "s3-hydra"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/s3-hydra:$GITHUB_REF_NAME"
+          printf 'VERSION=%s\nIMAGE=%s\nREVISION=%s\n' "$version" "$image" "$revision" >> "$GITHUB_ENV"
+          printf 'version=%s\nimage=%s\n' "$version" "$image" >> "$GITHUB_OUTPUT"
+          bun test tools/release/version.test.ts
+      - name: Build release candidates
+        run: |
+          mkdir -p "$RUNNER_TEMP/candidate"
+          helm lint charts/s3-hydra --strict -f charts/s3-hydra/examples/values.yaml
+          helm package charts/s3-hydra --destination "$RUNNER_TEMP/candidate"
+          docker buildx build --platform linux/amd64 --load --tag "$IMAGE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=MIT" .
+      - name: Verify and retain the exact candidate
+        run: |
+          bun tools/release/smoke.ts "$IMAGE" "$GITHUB_REF_NAME"
+          cd "$RUNNER_TEMP/candidate"
+          docker save --output image.tar "$IMAGE"
+          printf '%s\n' "$REVISION" > revision.txt
+          sha256sum image.tar "s3-hydra-$VERSION.tgz" revision.txt > SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        id: store
+        with:
+          name: release-candidate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      IMAGE: ${{ needs.prepare.outputs.image }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v3.14.1
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.candidate }}
+          path: ${{ runner.temp }}/candidate/
+      - name: Publish or verify immutable artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(bun tools/release/registry.ts "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")
+          cd "$RUNNER_TEMP/candidate"
+          sha256sum --check SHA256SUMS
+          revision=$(cat revision.txt)
+          test "$revision" = "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
+          config_path=$(tar -xOf image.tar manifest.json | jq -er 'if length == 1 then .[0].Config else error("expected one image config") end')
+          config_digest="sha256:$(tar -xOf image.tar "$config_path" | sha256sum | cut -d ' ' -f 1)"
+          docker load --input image.tar
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf '%s' "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ "$(jq -r .image <<< "$state")" == false ]]; then docker push "$IMAGE"; fi
+          manifest=$(docker buildx imagetools inspect "$IMAGE" --raw)
+          if jq -e 'has("manifests")' <<< "$manifest" > /dev/null; then
+            platform_digest=$(jq -er '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")] | if length == 1 then .[0].digest else error("expected one linux/amd64 manifest") end' <<< "$manifest")
+            manifest=$(docker buildx imagetools inspect "${IMAGE%:*}@$platform_digest" --raw)
+          fi
+          remote_config=$(jq -er .config.digest <<< "$manifest")
+          test "$remote_config" = "$config_digest"
+          image_digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+          chart_base="oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+          if [[ "$(jq -r .chart <<< "$state")" == false ]]; then helm push "s3-hydra-$VERSION.tgz" "$chart_base"; fi
+          mkdir -p "$RUNNER_TEMP/verified"
+          pull=$(helm pull "$chart_base/s3-hydra" --version "$VERSION" --destination "$RUNNER_TEMP/verified" 2>&1)
+          chart_digest=$(sed -n 's/^Digest: \(sha256:[a-f0-9]\{64\}\)$/\1/p' <<< "$pull")
+          [[ "$chart_digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$image_digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          cmp "s3-hydra-$VERSION.tgz" "$RUNNER_TEMP/verified/s3-hydra-$VERSION.tgz"
+          jq -n --arg version "$VERSION" --arg revision "$revision" --arg image "$IMAGE" --arg imageDigest "$image_digest" \
+            --arg chart "$chart_base/s3-hydra" --arg chartDigest "$chart_digest" \
+            '{version:$version,revision:$revision,image:$image,imageDigest:$imageDigest,chart:$chart,chartDigest:$chartDigest}' > release.json
+      - name: Record release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/candidate"
+          archive="s3-hydra-$VERSION.tgz"
+          if gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft > "$RUNNER_TEMP/release-exists"; then
+            mkdir -p "$RUNNER_TEMP/release-assets"
+            for asset in "$archive" release.json; do
+              if gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -Fxq "$asset"; then
+                gh release download "$GITHUB_REF_NAME" --pattern "$asset" --dir "$RUNNER_TEMP/release-assets"
+                cmp "$asset" "$RUNNER_TEMP/release-assets/$asset"
+              else
+                gh release upload "$GITHUB_REF_NAME" "$asset"
+              fi
+            done
+            if [[ "$(cat "$RUNNER_TEMP/release-exists")" == true ]]; then gh release edit "$GITHUB_REF_NAME" --draft=false; fi
+          else
+            release_flags=()
+            if [[ "$VERSION" == *-* ]]; then release_flags+=(--prerelease); fi
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${release_flags[@]}" "$archive" release.json
+          fi

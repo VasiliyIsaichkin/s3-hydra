@@ -1,0 +1,12 @@
+ALTER TABLE source_connection ADD COLUMN label text NOT NULL DEFAULT '', ADD COLUMN public_revision uuid NOT NULL DEFAULT gen_random_uuid(), ADD COLUMN applied_connection jsonb;
+ALTER TABLE source_connection ADD COLUMN applied_config_generation bigint, ADD COLUMN applied_credential_generation bigint;
+ALTER TABLE virtual_bucket ADD COLUMN display_name text NOT NULL DEFAULT '', ADD COLUMN public_revision uuid NOT NULL DEFAULT gen_random_uuid(), ADD COLUMN policy_revision uuid NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE bucket_source DROP CONSTRAINT bucket_source_applied_state_check;
+ALTER TABLE bucket_source ADD CONSTRAINT bucket_source_applied_state_check CHECK(applied_state IN ('pending','initializing','active','blocked','disabled'));
+DROP INDEX exclusive_active_source;
+CREATE UNIQUE INDEX exclusive_active_source ON bucket_source(source_id) WHERE applied_state IN ('active','initializing');
+ALTER TABLE probe_run ADD COLUMN credential_generation bigint NOT NULL DEFAULT 0;
+CREATE TABLE probe_intent(id uuid PRIMARY KEY,run_id uuid NOT NULL REFERENCES probe_run,key bytea NOT NULL,operation text NOT NULL,state text NOT NULL CHECK(state IN ('prepared','completed','indeterminate','resolved')),version_id text,upload_id text,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX probe_pending ON probe_intent(run_id,state);
+INSERT INTO management_collection(name) VALUES('sources'),('buckets');
+CREATE TABLE source_operation(id uuid PRIMARY KEY,source_id uuid REFERENCES source_connection,bucket_id uuid REFERENCES virtual_bucket,kind text NOT NULL,state text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),report jsonb);

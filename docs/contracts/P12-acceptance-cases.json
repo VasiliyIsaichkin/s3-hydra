@@ -1,0 +1,744 @@
+{
+  "schemaVersion": 2,
+  "stage": "P12",
+  "seed": 1212,
+  "scope": "owned local two-site autonomous geo; small native objects; no performance/provider/deploy claims",
+  "families": [
+    {
+      "id": "T12-UPGRADE",
+      "variants": [
+        {
+          "name": "stored-v1",
+          "requires": [
+            "RUST:p12_live_v2_and_immutable_v1"
+          ]
+        },
+        {
+          "name": "live-v2",
+          "requires": [
+            "RUST:p12_v1_cannot_smuggle_v2_semantics"
+          ]
+        },
+        {
+          "name": "bootstrap-restart",
+          "requires": [
+            "T12-UPGRADE:bootstrap-restart"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-ORIGIN",
+      "variants": [
+        {
+          "name": "equal-counters",
+          "requires": [
+            "RUST:origin::p12_fact_counters_are_local_to_producer"
+          ]
+        },
+        {
+          "name": "dependencies",
+          "requires": [
+            "RUST:origin::p12_dependencies_cannot_borrow_another_producers_counter"
+          ]
+        },
+        {
+          "name": "stale-facts",
+          "requires": [
+            "RUST:source_identity::p12_native_identity_and_generations_survive_foreign_counter_collision"
+          ]
+        },
+        {
+          "name": "repair-anchor",
+          "requires": [
+            "RUST:heads::p12_heads_merge_and_remote_execution_are_idempotent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-PRIMARY",
+      "variants": [
+        {
+          "name": "latest-command",
+          "requires": [
+            "T12-PRIMARY:latest-command"
+          ]
+        },
+        {
+          "name": "no-auto-promotion",
+          "requires": [
+            "T12-PRIMARY:no-auto-promotion"
+          ]
+        },
+        {
+          "name": "cas-idempotency",
+          "requires": [
+            "T12-PRIMARY:cas-idempotency"
+          ]
+        },
+        {
+          "name": "divergent-hello",
+          "requires": [
+            "T12-PRIMARY:divergent-hello"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-CONTROL",
+      "variants": [
+        {
+          "name": "causal-primary-time",
+          "requires": [
+            "RUST:control_order::p12_control_causality_primary_then_latest"
+          ]
+        },
+        {
+          "name": "changed-fields",
+          "requires": [
+            "RUST:control::p12_capture_emits_only_actual_fields_after_peer_apply"
+          ]
+        },
+        {
+          "name": "last-admin",
+          "requires": [
+            "T12-CONTROL:last-admin"
+          ]
+        },
+        {
+          "name": "namespaces",
+          "requires": [
+            "RUST:namespaces::p12_namespace_projection_converges_in_both_arrival_orders",
+            "RUST:namespaces::p12_exclusive_binding_and_primary_conflicts_keep_both_uuids"
+          ]
+        },
+        {
+          "name": "attach-first-use",
+          "requires": [
+            "RUST:admission::p12_merged_first_use_blocks_incompatible_binding_without_downgrade"
+          ]
+        },
+        {
+          "name": "aggregate-revision",
+          "requires": [
+            "RUST:projection_revisions::p12_disjoint_fields_change_aggregate_etag_and_policy_identity"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-AUTH",
+      "variants": [
+        {
+          "name": "local-generation",
+          "requires": [
+            "RUST:control::p12_equal_foreign_auth_counter_still_invalidates_sessions"
+          ]
+        },
+        {
+          "name": "password-revoke",
+          "requires": [
+            "T12-AUTH:password-revoke"
+          ]
+        },
+        {
+          "name": "cipher",
+          "requires": [
+            "P11:config_apply::p11_bootstrap_cipher_permissions_and_monotone_reads"
+          ]
+        },
+        {
+          "name": "roles-canaries",
+          "requires": [
+            "T12-AUTH:roles-canaries",
+            "CANARIES"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-FOREGROUND",
+      "variants": [
+        {
+          "name": "dual-writer",
+          "requires": [
+            "T12-FOREGROUND:dual-writer"
+          ]
+        },
+        {
+          "name": "wan-pg-independent",
+          "requires": [
+            "T12-FOREGROUND:wan-pg-independent"
+          ]
+        },
+        {
+          "name": "known-conflict",
+          "requires": [
+            "T12-FOREGROUND:known-conflict"
+          ]
+        },
+        {
+          "name": "parallel-mutation-sequential-read",
+          "requires": [
+            "T12-FOREGROUND:parallel-mutation-sequential-read",
+            "P06:fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-CONFLICT",
+      "variants": [
+        {
+          "name": "permutations",
+          "requires": [
+            "RUST:object_order::p12_object_causal_frontier_and_external_time_are_stable"
+          ]
+        },
+        {
+          "name": "mutation-pairs",
+          "requires": [
+            "T12-CONFLICT:mutation-pairs"
+          ]
+        },
+        {
+          "name": "both-policies",
+          "requires": [
+            "T12-CONFLICT:both-policies"
+          ]
+        },
+        {
+          "name": "settlement-policy-context",
+          "requires": [
+            "RUST:heads::p12_settled_selection_does_not_reopen_on_unrelated_promotion",
+            "RUST:heads::p12_resolution_before_its_policy_can_become_current_and_settle"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-VERSIONS",
+      "variants": [
+        {
+          "name": "both-successful",
+          "requires": [
+            "T12-VERSIONS:both-successful"
+          ]
+        },
+        {
+          "name": "same-payload",
+          "requires": [
+            "T12-VERSIONS:same-payload"
+          ]
+        },
+        {
+          "name": "tuple-pagination",
+          "requires": [
+            "T12-VERSIONS:tuple-pagination"
+          ]
+        },
+        {
+          "name": "selection-dates-conditions",
+          "requires": [
+            "T12-VERSIONS:selection-dates-conditions",
+            "RUST:projection_revisions::p12_current_selection_date_changes_without_rewriting_version_time"
+          ]
+        },
+        {
+          "name": "exact-delete",
+          "requires": [
+            "T12-VERSIONS:exact-delete",
+            "RUST:native_dispatch::p12_exact_version_delete_does_not_require_current_head_but_keeps_barrier"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-NATIVE",
+      "variants": [
+        {
+          "name": "late-outcome",
+          "requires": [
+            "RUST:native::p12_late_native_fact_requeues_only_current_key_without_stealing_lease"
+          ]
+        },
+        {
+          "name": "aba-delete-recreate",
+          "requires": [
+            "T12-NATIVE:aba-delete-recreate"
+          ]
+        },
+        {
+          "name": "surviving-bytes",
+          "requires": [
+            "T12-NATIVE:surviving-bytes"
+          ]
+        },
+        {
+          "name": "checksum",
+          "requires": [
+            "T12-NATIVE:checksum"
+          ]
+        },
+        {
+          "name": "payload-lost",
+          "requires": [
+            "T12-NATIVE:payload-lost"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-BACKGROUND",
+      "variants": [
+        {
+          "name": "defer",
+          "requires": [
+            "T12-BACKGROUND:defer"
+          ]
+        },
+        {
+          "name": "local-primary",
+          "requires": [
+            "T12-BACKGROUND:local-primary"
+          ]
+        },
+        {
+          "name": "mode-switch",
+          "requires": [
+            "T12-BACKGROUND:mode-switch"
+          ]
+        },
+        {
+          "name": "owned-observation",
+          "requires": [
+            "T12-BACKGROUND:owned-observation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-POLICY",
+      "variants": [
+        {
+          "name": "barrier",
+          "requires": [
+            "RUST:policy::p12_policy_barrier_requires_every_site_and_closes_admission"
+          ]
+        },
+        {
+          "name": "busy",
+          "requires": [
+            "RUST:policy::p12_policy_superseded_ready_never_authorizes_old_apply"
+          ]
+        },
+        {
+          "name": "lost-response",
+          "requires": [
+            "P09:policies::t09_policy_fixture_partial_denial_and_unknown_outcome_remain_durable"
+          ]
+        },
+        {
+          "name": "late-apply",
+          "requires": [
+            "P09:recovery_controls::t09_native_policy_late_receipt_is_saved_but_old_generation_is_never_applied"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-MPU",
+      "variants": [
+        {
+          "name": "handoff",
+          "requires": [
+            "T12-MPU:handoff"
+          ]
+        },
+        {
+          "name": "old-owner",
+          "requires": [
+            "T12-MPU:old-owner"
+          ]
+        },
+        {
+          "name": "copy-scopes",
+          "requires": [
+            "T12-MPU:copy-scopes",
+            "P08:copy_scope::t08_copy_cross_bucket_scopes_are_persisted_and_revocation_is_rechecked"
+          ]
+        },
+        {
+          "name": "complete-abort",
+          "requires": [
+            "P08:completion_races::t08_complete_abort_orders_and_two_completes_are_serialized"
+          ]
+        },
+        {
+          "name": "unknown-paused",
+          "requires": [
+            "RUST:multipart::p12_handoff_closes_dispatch_and_unknown_never_expires_into_grant"
+          ]
+        },
+        {
+          "name": "legacy-contract",
+          "requires": [
+            "P11:multipart::p11_multipart_context_checksums_and_unknown_outcomes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-RECOVERY",
+      "variants": [
+        {
+          "name": "site-loss-return",
+          "requires": [
+            "T12-RECOVERY:site-loss-return"
+          ]
+        },
+        {
+          "name": "crash-boundaries",
+          "requires": [
+            "T12-RECOVERY:crash-boundaries"
+          ]
+        },
+        {
+          "name": "replay-acks",
+          "requires": [
+            "T12-RECOVERY:replay-acks"
+          ]
+        },
+        {
+          "name": "clock-skew",
+          "requires": [
+            "RUST:control::p12_durable_clock_seed_survives_restart_and_ahead_peer_time"
+          ]
+        },
+        {
+          "name": "manual-gate-local-work",
+          "requires": [
+            "T12-RECOVERY:manual-gate-local-work"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-RESOURCES",
+      "variants": [
+        {
+          "name": "bounded-metadata",
+          "requires": [
+            "RUST:p12_v2_frontiers_are_bounded_before_allocation",
+            "P11:journal::p11_metadata_batches_stay_bounded"
+          ]
+        },
+        {
+          "name": "independent-pools",
+          "requires": [
+            "P10_SITE:resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure"
+          ]
+        },
+        {
+          "name": "no-sync-scan",
+          "requires": [
+            "T12-RESOURCES:no-sync-scan"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T12-CLEANUP",
+      "variants": [
+        {
+          "name": "processes",
+          "requires": [
+            "OWNED_CLEANUP"
+          ]
+        },
+        {
+          "name": "docker",
+          "requires": [
+            "OWNED_CLEANUP"
+          ]
+        },
+        {
+          "name": "private-path",
+          "requires": [
+            "OWNED_CLEANUP"
+          ]
+        },
+        {
+          "name": "evidence",
+          "requires": [
+            "OWNED_CLEANUP",
+            "SOURCE_STABILITY",
+            "BINARY_STABILITY",
+            "STATIC",
+            "MIGRATIONS"
+          ]
+        }
+      ]
+    }
+  ],
+  "required": [
+    "admission::p12_merged_first_use_blocks_incompatible_binding_without_downgrade",
+    "control::p12_background_modes_do_not_drop_foreground_obligations",
+    "control::p12_capture_emits_only_actual_fields_after_peer_apply",
+    "control::p12_control_waits_for_referenced_primary_assignment",
+    "control::p12_durable_clock_seed_survives_restart_and_ahead_peer_time",
+    "control::p12_equal_foreign_auth_counter_still_invalidates_sessions",
+    "control::p12_last_admin_conflict_preserves_primary_action",
+    "control::p12_legacy_capture_baseline_creates_no_journal_backfill",
+    "control::p12_namespace_conflict_is_domain_blocked_without_peer_gate",
+    "control::p12_primary_uses_latest_command_and_survives_bootstrap",
+    "control::p12_unchanged_peer_cipher_is_not_recaptured_by_key_rename",
+    "control_order::p12_control_causality_primary_then_latest",
+    "control_order::p12_control_reducer_is_permutation_invariant",
+    "heads::p12_concurrent_null_versions_follow_selection_without_replay",
+    "heads::p12_exact_version_deletion_reveals_survivor_without_resurrection",
+    "heads::p12_foreign_writer_commit_captures_complete_native_projection",
+    "heads::p12_heads_merge_and_remote_execution_are_idempotent",
+    "heads::p12_local_successor_covers_every_known_branch",
+    "heads::p12_nonprimary_head_is_reduced_instead_of_quarantined",
+    "heads::p12_resolution_before_its_policy_can_become_current_and_settle",
+    "heads::p12_resolution_receipt_cannot_regress_after_reordered_delivery",
+    "heads::p12_settled_selection_does_not_reopen_on_unrelated_promotion",
+    "heads::p12_version_cursor_keeps_equal_orders",
+    "hints::p12_known_hint_blocks_new_writer_but_not_started_work",
+    "multipart::p12_handoff_closes_dispatch_and_unknown_never_expires_into_grant",
+    "namespaces::p12_exclusive_binding_and_primary_conflicts_keep_both_uuids",
+    "namespaces::p12_namespace_projection_converges_in_both_arrival_orders",
+    "native::p12_late_native_fact_requeues_only_current_key_without_stealing_lease",
+    "native_dispatch::p12_exact_version_delete_does_not_require_current_head_but_keeps_barrier",
+    "object_order::p12_bounded_graph_rejects_missing_parent_and_cycle",
+    "object_order::p12_object_causal_frontier_and_external_time_are_stable",
+    "origin::p12_dependencies_cannot_borrow_another_producers_counter",
+    "origin::p12_fact_counters_are_local_to_producer",
+    "p12_live_v2_and_immutable_v1",
+    "p12_v1_cannot_smuggle_v2_semantics",
+    "p12_v2_frontiers_are_bounded_before_allocation",
+    "policy::p12_policy_barrier_requires_every_site_and_closes_admission",
+    "policy::p12_policy_superseded_ready_never_authorizes_old_apply",
+    "projection_revisions::p12_current_selection_date_changes_without_rewriting_version_time",
+    "projection_revisions::p12_disjoint_fields_change_aggregate_etag_and_policy_identity",
+    "projection_revisions::p12_grants_only_merge_invalidates_a_primary_rename_etag",
+    "source_identity::p12_native_identity_and_generations_survive_foreign_counter_collision"
+  ],
+  "peerRequired": [
+    "p11_configuration_accepts_opt_in_peer_and_keeps_legacy_default",
+    "wire::p11_envelope_hash_versions_and_wire_bounds",
+    "journal::p11_atomic_formats_publication_and_legacy_immutability",
+    "journal::p11_received_replay_reorder_and_integrity_gates",
+    "apply::p11_dependency_groups_and_frontiers",
+    "config_apply::p11_bootstrap_cipher_permissions_and_monotone_reads",
+    "catalog::p11_source_binding_and_catalog_barrier",
+    "catalog::p11_versions_aliases_tombstones_and_stale_facts",
+    "multipart::p11_multipart_context_checksums_and_unknown_outcomes",
+    "transport::p11_mtls_rpc_limits_rotation_and_stale_leases",
+    "journal::p11_metadata_batches_stay_bounded",
+    "catalog::p11_null_visibility_can_wait_for_later_fact",
+    "crashes::p11_commit_reply_loss_and_replay",
+    "requirements::p11_returned_requirement_invalidates_only_when_union_grows",
+    "requirements::p11_fact_revisions_do_not_roll_back_or_equivocate",
+    "requirements::p11_delete_accepts_empty_object_properties",
+    "exact_delete::p11_exact_delete_captures_terminal_facts_atomically",
+    "duplicate_budget::p11_duplicate_identity_lookup_stays_metadata_only",
+    "rpc_deadline::p11_server_deadline_releases_slow_authenticated_bodies"
+  ],
+  "runtimeRequired": [
+    "dualWriter",
+    "autonomousForeground",
+    "autonomousControl",
+    "autonomousReads",
+    "autonomousHints",
+    "autonomousMultipart",
+    "autonomousConflicts",
+    "autonomousVersions",
+    "autonomousPayloadLoss",
+    "autonomousSurvivingCopy",
+    "autonomousBackground",
+    "autonomousFailures",
+    "autonomousManualGate"
+  ],
+  "runtimeEvidence": [
+    "T12-UPGRADE:bootstrap-restart",
+    "T12-PRIMARY:latest-command",
+    "T12-PRIMARY:no-auto-promotion",
+    "T12-PRIMARY:cas-idempotency",
+    "T12-PRIMARY:divergent-hello",
+    "T12-CONTROL:last-admin",
+    "T12-AUTH:password-revoke",
+    "T12-AUTH:roles-canaries",
+    "T12-FOREGROUND:dual-writer",
+    "T12-FOREGROUND:wan-pg-independent",
+    "T12-FOREGROUND:known-conflict",
+    "T12-FOREGROUND:parallel-mutation-sequential-read",
+    "T12-CONFLICT:mutation-pairs",
+    "T12-CONFLICT:both-policies",
+    "T12-VERSIONS:both-successful",
+    "T12-VERSIONS:same-payload",
+    "T12-VERSIONS:tuple-pagination",
+    "T12-VERSIONS:selection-dates-conditions",
+    "T12-VERSIONS:exact-delete",
+    "T12-NATIVE:aba-delete-recreate",
+    "T12-NATIVE:surviving-bytes",
+    "T12-NATIVE:checksum",
+    "T12-NATIVE:payload-lost",
+    "T12-BACKGROUND:defer",
+    "T12-BACKGROUND:local-primary",
+    "T12-BACKGROUND:mode-switch",
+    "T12-BACKGROUND:owned-observation",
+    "T12-MPU:handoff",
+    "T12-MPU:old-owner",
+    "T12-MPU:copy-scopes",
+    "T12-RECOVERY:site-loss-return",
+    "T12-RECOVERY:crash-boundaries",
+    "T12-RECOVERY:replay-acks",
+    "T12-RECOVERY:manual-gate-local-work",
+    "T12-RESOURCES:no-sync-scan",
+    "T12-CONTROL:namespaces",
+    "T12-CONTROL:causal-primary-time",
+    "T12-CONTROL:changed-fields",
+    "T12-AUTH:local-generation",
+    "PAIR:primary_site:put:put",
+    "PAIR:primary_site:put:delete",
+    "PAIR:primary_site:put:copy",
+    "PAIR:primary_site:put:complete",
+    "PAIR:primary_site:delete:put",
+    "PAIR:primary_site:delete:delete",
+    "PAIR:primary_site:delete:copy",
+    "PAIR:primary_site:delete:complete",
+    "PAIR:primary_site:copy:put",
+    "PAIR:primary_site:copy:delete",
+    "PAIR:primary_site:copy:copy",
+    "PAIR:primary_site:copy:complete",
+    "PAIR:primary_site:complete:put",
+    "PAIR:primary_site:complete:delete",
+    "PAIR:primary_site:complete:copy",
+    "PAIR:primary_site:complete:complete",
+    "PAIR:time_order:put:put",
+    "PAIR:time_order:put:delete",
+    "PAIR:time_order:put:copy",
+    "PAIR:time_order:put:complete",
+    "PAIR:time_order:delete:put",
+    "PAIR:time_order:delete:delete",
+    "PAIR:time_order:delete:copy",
+    "PAIR:time_order:delete:complete",
+    "PAIR:time_order:copy:put",
+    "PAIR:time_order:copy:delete",
+    "PAIR:time_order:copy:copy",
+    "PAIR:time_order:copy:complete",
+    "PAIR:time_order:complete:put",
+    "PAIR:time_order:complete:delete",
+    "PAIR:time_order:complete:copy",
+    "PAIR:time_order:complete:complete"
+  ],
+  "regression": [
+    {
+      "stage": "P05",
+      "target": "s05_s3_api",
+      "filter": "read::t05_read_logical_headers_range_and_conditions",
+      "required": [
+        "read::t05_read_logical_headers_range_and_conditions"
+      ]
+    },
+    {
+      "stage": "P06",
+      "target": "s06_fanout",
+      "filter": "fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second",
+      "required": [
+        "fanout::t06_fanout_starts_both_sources_and_ack_does_not_wait_for_second"
+      ]
+    },
+    {
+      "stage": "P06",
+      "target": "s06_fanout",
+      "filter": "delete::t06_delete_acks_with_one_source_and_replays_tombstone_after_restart",
+      "required": [
+        "delete::t06_delete_acks_with_one_source_and_replays_tombstone_after_restart"
+      ]
+    },
+    {
+      "stage": "P07",
+      "target": "s07_versions_mutations",
+      "filter": "copy_scope::t07_version_copy_selects_history_and_returns_logical_source_version",
+      "required": [
+        "copy_scope::t07_version_copy_selects_history_and_returns_logical_source_version"
+      ]
+    },
+    {
+      "stage": "P08",
+      "target": "s08_multipart",
+      "filter": "completion::t08_complete_two_parts_exact_bytes_metadata_and_same_manifest_retry",
+      "required": [
+        "completion::t08_complete_two_parts_exact_bytes_metadata_and_same_manifest_retry"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "external::t09_on_accepts_external_put_overwrite_and_delete_once",
+      "required": [
+        "external::t09_on_accepts_external_put_overwrite_and_delete_once"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "authority::t09_off_restores_known_bytes_metadata_and_tombstones_without_touching_unknown",
+      "required": [
+        "authority::t09_off_restores_known_bytes_metadata_and_tombstones_without_touching_unknown"
+      ]
+    },
+    {
+      "stage": "P10_SITE",
+      "target": "s10_multiinstance",
+      "filter": "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure",
+      "required": [
+        "resource_drain::t10_drain_04_all_processes_busy_auth_pools_and_safe_lb_failure"
+      ]
+    },
+    {
+      "stage": "P08",
+      "target": "s08_multipart",
+      "filter": "copy_scope::t08_copy_cross_bucket_scopes_are_persisted_and_revocation_is_rechecked",
+      "required": [
+        "copy_scope::t08_copy_cross_bucket_scopes_are_persisted_and_revocation_is_rechecked"
+      ]
+    },
+    {
+      "stage": "P08",
+      "target": "s08_multipart",
+      "filter": "completion_races::t08_complete_abort_orders_and_two_completes_are_serialized",
+      "required": [
+        "completion_races::t08_complete_abort_orders_and_two_completes_are_serialized"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "policies::t09_policy_fixture_partial_denial_and_unknown_outcome_remain_durable",
+      "required": [
+        "policies::t09_policy_fixture_partial_denial_and_unknown_outcome_remain_durable"
+      ]
+    },
+    {
+      "stage": "P09",
+      "target": "s09_observation",
+      "filter": "recovery_controls::t09_native_policy_late_receipt_is_saved_but_old_generation_is_never_applied",
+      "required": [
+        "recovery_controls::t09_native_policy_late_receipt_is_saved_but_old_generation_is_never_applied"
+      ]
+    }
+  ],
+  "gates": [
+    "SOURCE_STABILITY",
+    "BINARY_STABILITY",
+    "STATIC",
+    "OWNED_CLEANUP",
+    "MIGRATIONS",
+    "CANARIES"
+  ]
+}

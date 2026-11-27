@@ -1,0 +1,14 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "Preserve",
+		"moduleResolution": "Bundler",
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"strict": true,
+		"skipLibCheck": true,
+		"types": ["bun"]
+	},
+	"include": ["checks/**/*.ts", "tools/**/*.ts", "ui/generated/**/*.ts"],
+	"exclude": ["tools/compat"]
+}

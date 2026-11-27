@@ -1,0 +1,677 @@
+syntax = "proto3";
+package s3_hydra.replication.v1;
+
+// Декларативный контракт 27.10.2026. Не сгенерированный клиент/сервер.
+// UUID = ровно 16 bytes; SHA-256 = 32 bytes; Key = исходные bytes.
+// mTLS identity проверяется вне сообщения. File payload здесь запрещён.
+service Replication {
+  rpc Hello(HelloRequest) returns (HelloResponse);
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  rpc NotifyInFlight(InFlightNotice) returns (NoticeAccepted);
+  rpc PushBatch(EventBatch) returns (BatchResult);
+  rpc PullJournal(JournalRequest) returns (JournalResult);
+  rpc GetSnapshotManifest(SnapshotRequest) returns (SnapshotManifest);
+  rpc ReadSnapshot(SnapshotReadRequest) returns (stream SnapshotChunk);
+  rpc RecoveryControl(RecoveryControlRequest) returns (RecoveryControlResponse);
+}
+
+message Clock {
+  sint64 utc_ms = 1;
+  uint64 logical_counter = 2;
+  bytes site_id = 3;
+  bytes action_id = 4;
+}
+enum SiteMode {
+  SITE_MODE_UNSPECIFIED = 0;
+  SITE_MODE_CONNECTED = 1;
+  SITE_MODE_AUTONOMOUS = 2;
+  SITE_MODE_MANUAL_REJOIN_REQUIRED = 3;
+}
+message HelloRequest {
+  bytes installation_id = 1;
+  bytes site_id = 2;
+  uint32 min_protocol_version = 3;
+  uint32 max_protocol_version = 4;
+  bytes journal_epoch = 5;
+  uint64 last_received_sequence = 6;
+}
+message HelloResponse {
+  bytes installation_id = 1;
+  bytes site_id = 2;
+  uint32 selected_protocol_version = 3;
+  bytes journal_epoch = 4;
+  uint64 oldest_retained_sequence = 5;
+  uint64 published_through = 6;
+  uint32 max_event_bytes = 7;
+  uint32 max_batch_bytes = 8;
+  uint32 max_batch_events = 9;
+  SiteMode mode = 10;
+  bytes primary_site_id = 11;
+  Clock primary_assignment_clock = 12;
+}
+message HeartbeatRequest {
+  bytes installation_id = 1;
+  bytes sender_site_id = 2;
+  bytes journal_epoch = 3;
+  uint64 published_through = 4;
+  Clock observed_clock = 5;
+}
+message HeartbeatResponse {
+  SiteMode mode = 1;
+  bytes accepted_epoch = 2;
+  uint64 durable_received_through = 3;
+  uint64 applied_through = 4;
+  string gate_reason = 5;
+  CheckpointFrontier checkpoint = 6;
+}
+message InFlightNotice {
+  bytes site_id = 1;
+  bytes operation_id = 2;
+  bytes bucket_id = 3;
+  bytes object_key = 4;
+  uint64 generation = 5;
+  uint32 ttl_ms = 6;
+  bytes policy_revision = 7;
+  Clock primary_assignment_clock = 8;
+  bool finished = 9;
+}
+message NoticeAccepted { bool accepted = 1; }
+
+message JournalEvent {
+  bytes installation_id = 1;
+  bytes producer_site_id = 2;
+  bytes journal_epoch = 3;
+  uint64 sequence = 4;
+  bytes event_id = 5;
+  uint32 schema_version = 6;
+  uint32 min_reader_version = 7;
+  bytes payload_bytes = 8; // Сохранённая единожды сериализация EventPayload.
+  bytes envelope_sha256 = 9;
+}
+// Each item is the exact immutable serialization of JournalEvent. The field
+// retains the original length-delimited wire representation, including unknown fields.
+message EventBatch { repeated bytes events = 1; }
+message BatchAck {
+  bytes journal_epoch = 1;
+  uint64 durable_received_through = 2;
+  uint64 applied_through = 3;
+  CheckpointFrontier checkpoint = 4;
+}
+message CheckpointFrontier {
+  uint64 snapshot_received_through = 1;
+  uint64 snapshot_applied_through = 2;
+  uint64 segment_received_through = 3;
+  uint64 segment_applied_through = 4;
+  uint64 projection_generation = 5;
+  bytes manifest_sha256 = 6;
+}
+message JournalProblem {
+  string code = 1;
+  uint64 expected_sequence = 2;
+  uint64 oldest_available_sequence = 3;
+  string safe_reason = 4;
+}
+message BatchResult {
+  oneof result {
+    BatchAck ack = 1;
+    JournalProblem problem = 2;
+  }
+}
+message JournalRequest {
+  bytes producer_site_id = 1;
+  bytes journal_epoch = 2;
+  uint64 after_sequence = 3;
+  uint32 limit_events = 4;
+  uint32 limit_bytes = 5;
+}
+message JournalResult {
+  oneof result {
+    EventBatch batch = 1;
+    JournalProblem problem = 2;
+  }
+}
+
+message PolicyContext {
+  bytes policy_revision = 1;
+  bytes primary_site_id = 2;
+  Clock primary_assignment_clock = 3;
+  string conflict_mode = 4; // primary_site | time_order
+}
+enum MutationKind {
+  MUTATION_UNSPECIFIED = 0;
+  MUTATION_PUT = 1;
+  MUTATION_DELETE = 2;
+  MUTATION_DELETE_VERSION = 3;
+  MUTATION_METADATA = 4;
+}
+message Property { string name = 1; bytes value = 2; }
+message ObjectCommit {
+  bytes operation_id = 1;
+  bytes revision_id = 2;
+  bytes logical_version_id = 3;
+  bytes bucket_id = 4;
+  bytes object_key = 5;
+  repeated bytes parent_revisions = 6;
+  MutationKind kind = 7;
+  Clock commit_clock = 8;
+  PolicyContext policy = 9;
+  uint64 size_bytes = 10;
+  bytes payload_sha256 = 11;
+  string logical_etag = 12;
+  repeated Property properties = 13;
+  bytes target_logical_version_id = 14;
+  sint64 logical_last_modified_ms = 15;
+  string logical_version_class = 16;
+  bytes origin_source_id = 17;
+  uint64 history_order = 18;
+  LogicalChecksum logical_checksum = 19;
+  bool payload_known = 20;
+  string operation_state = 21;
+  bytes actor_id = 22;
+  repeated bytes required_sources = 23;
+  bytes policy_context_json = 24;
+  bytes origin_site_id = 25;
+  sint64 logical_last_modified_us = 26;
+  uint64 fact_revision = 27;
+}
+enum ReplicaState {
+  REPLICA_UNSPECIFIED = 0;
+  REPLICA_VERIFIED = 1;
+  REPLICA_MISSING = 2;
+  REPLICA_STALE = 3;
+  REPLICA_INDETERMINATE = 4;
+  REPLICA_BLOCKED = 5;
+  REPLICA_PAYLOAD_LOST = 6;
+}
+message ReplicaUpdate {
+  bytes revision_id = 1;
+  bytes source_id = 2;
+  uint64 generation = 3;
+  bool native_version_known = 4;
+  string native_version_id = 5;
+  string native_etag = 6;
+  sint64 native_last_modified_ms = 7;
+  uint64 verified_size = 8;
+  bytes verified_sha256 = 9;
+  ReplicaState state = 10;
+  string delete_outcome = 11;
+  bytes logical_version_id = 12;
+  bytes materialization_id = 13;
+  string alias_state = 14;
+  bool current_mapping = 15;
+  Clock clock = 16;
+}
+message CipherEnvelope {
+  string algorithm = 1;
+  string key_id = 2;
+  bytes nonce = 3;
+  bytes ciphertext_and_tag = 4;
+  bytes secret_id = 5;
+  string purpose = 6;
+  bytes owner_id = 7;
+  uint32 format_version = 8;
+}
+message ConfigMutation {
+  bytes action_id = 1;
+  string entity_type = 2;
+  bytes entity_id = 3;
+  string field_path = 4;
+  Clock clock = 5;
+  bool deleted = 6;
+  oneof value {
+    bytes validated_json = 7;
+    CipherEnvelope sensitive_value = 8;
+  }
+  uint32 action_group_index = 9;
+  uint32 action_group_count = 10;
+  uint64 entity_generation = 11;
+  bytes public_revision = 12;
+  ControlContext control = 13;
+}
+message ManagementPosition { bytes site_id = 1; uint64 ordinal = 2; }
+message ControlContext {
+  uint64 ordinal = 1;
+  repeated ManagementPosition observed = 2;
+  bytes primary_site_id = 3;
+  Clock primary_assignment_clock = 4;
+}
+message PrimaryChange {
+  bytes action_id = 1;
+  bytes primary_site_id = 2;
+  Clock clock = 3;
+}
+message OriginPosition {
+  bytes site_id = 1;
+  bytes journal_epoch = 2;
+  uint64 sequence = 3;
+}
+message HeadResolution {
+  bytes resolution_id = 1;
+  bytes bucket_id = 2;
+  bytes object_key = 3;
+  repeated bytes covered_head_revisions = 4;
+  bytes selected_revision_id = 5;
+  bytes selection_revision_id = 6;
+  Clock selection_clock = 7;
+  PolicyContext policy = 8;
+  repeated OriginPosition input_frontier = 9;
+  int64 selection_last_modified_us = 10;
+}
+message ResolutionReceipt {
+  bytes resolution_id = 1;
+  PolicyContext observed_policy = 2;
+  bytes covered_set_sha256 = 3;
+  repeated OriginPosition applied_frontier = 4;
+  Clock clock = 5;
+  bytes site_id = 6;
+}
+message MultipartSession {
+  bytes upload_id = 1;
+  bytes bucket_id = 2;
+  bytes object_key = 3;
+  bytes principal_id = 4;
+  uint64 generation = 5;
+  string state = 6;
+  bytes completion_manifest_sha256 = 7;
+  bytes result_revision_id = 8;
+  repeated Property properties = 9;
+  PolicyContext policy = 10;
+  repeated bytes parent_revisions = 11;
+  Clock created_clock = 12;
+  Clock state_clock = 13;
+  bytes acknowledged_manifest_revision = 14;
+  repeated bytes anchor_source_ids = 15;
+  LogicalChecksum checksum_contract = 16;
+  uint32 completion_contract_version = 17;
+  bytes created_by_material = 18;
+  string cleanup_state = 19;
+  bytes origin_site_id = 20;
+  bytes completion_contract_json = 21;
+  uint64 fact_revision = 22;
+  uint64 manifest_counter = 23;
+  sint64 created_at_us = 24;
+  sint64 last_activity_at_us = 25;
+  repeated bytes completed_part_revision_ids = 26;
+  bytes owner_site_id = 27;
+  uint64 owner_epoch = 28;
+  bool dispatch_closed = 29;
+  bytes transfer_id = 30;
+}
+message MultipartPart {
+  bytes upload_id = 1;
+  uint32 part_number = 2;
+  uint64 generation = 3;
+  uint64 size_bytes = 4;
+  string logical_etag = 5;
+  bytes sha256 = 6;
+  bytes source_id = 7;
+  string native_upload_id = 8;
+  string native_part_etag = 9;
+  bytes part_revision_id = 10;
+  Clock commit_clock = 11;
+  LogicalChecksum checksum = 12;
+  bytes md5 = 13;
+  bytes material_id = 14;
+  bytes authorization_context_json = 15;
+  uint64 session_generation = 16;
+  uint64 source_config_generation = 17;
+  uint64 credential_generation = 18;
+  string state = 19;
+  uint64 fact_revision = 20;
+  bool current = 21;
+  string native_state = 22;
+  uint64 upload_generation = 23;
+  bool native_mapping_current = 24;
+  sint64 accepted_at_us = 25;
+  uint64 owner_epoch = 26;
+  bytes config_identity = 27;
+  bytes credential_identity = 28;
+}
+message MultipartSource {
+  bytes upload_id = 1;
+  bytes source_id = 2;
+  string native_upload_id = 3;
+  uint64 generation = 4;
+  string state = 5;
+  uint64 source_config_generation = 6;
+  Clock state_clock = 7;
+  uint64 credential_generation = 8;
+  bool native_upload_known = 9;
+  uint64 fact_revision = 10;
+  bytes completion_state_json = 11;
+  uint64 owner_epoch = 12;
+  bytes config_identity = 13;
+  bytes credential_identity = 14;
+}
+message MultipartOwnership {
+  bytes transfer_id = 1;
+  bytes upload_id = 2;
+  bytes from_site_id = 3;
+  bytes to_site_id = 4;
+  uint64 owner_epoch = 5;
+  string state = 6;
+  bytes manifest_sha256 = 7;
+  uint64 manifest_counter = 8;
+  Clock clock = 9;
+}
+message PolicyBarrier {
+  bytes barrier_id = 1;
+  bytes bucket_id = 2;
+  bytes coordinator_site_id = 3;
+  bytes policy_revision = 4;
+  bytes source_set_sha256 = 5;
+  bytes roster_sha256 = 6;
+  bytes desired_sha256 = 7;
+  string phase = 8;
+  string safe_reason = 9;
+  Clock clock = 10;
+}
+message ObservedChange {
+  bytes observation_id = 1;
+  bytes source_id = 2;
+  ObjectCommit change = 3;
+  string time_origin = 4; // native | observed
+  sint64 last_confirmed_present_ms = 5;
+  sint64 first_confirmed_change_ms = 6;
+  string source_version_token = 7;
+  sint64 observed_from_us = 8;
+  sint64 observed_until_us = 9;
+  bool observation_window_known = 10;
+}
+message EventPayload {
+  // Факты возможностей передаются независимо от изменений объектов.
+  oneof record {
+    ObjectCommit object_commit = 1;
+    ReplicaUpdate replica_update = 2;
+    ConfigMutation config_mutation = 3;
+    MultipartSession multipart_session = 4;
+    MultipartPart multipart_part = 5;
+    ObservedChange observed_change = 6;
+    HeadResolution head_resolution = 7;
+    ResolutionReceipt resolution_receipt = 8;
+    CapabilityRequirement capability_requirement = 9;
+    MultipartSource multipart_source = 10;
+    SourceReadiness source_readiness = 11;
+    CapabilityEvidence capability_evidence = 12;
+    BindingState binding_state = 13;
+    CatalogReady catalog_ready = 14;
+    HeadProjection head_projection = 15;
+    VersionProjection version_projection = 16;
+    NativeAlias native_alias = 17;
+    PrimaryChange primary_change = 18;
+    MultipartOwnership multipart_ownership = 19;
+    PolicyBarrier policy_barrier = 20;
+    SiteRetirement site_retirement = 21;
+  }
+}
+
+// Монотонное исключение старой identity. Не меняет primary и не является
+// физическим S3 fencing. Membership/сертификаты новой площадки задаются отдельно.
+message SiteRetirement {
+  bytes retired_site_id = 1;
+  bytes replacement_site_id = 2;
+  Clock clock = 3;
+  bytes operation_id = 4;
+}
+
+message LogicalChecksum {
+  string algorithm = 1;
+  string checksum_type = 2;
+  string value = 3;
+  uint32 parts = 4;
+}
+message SourceReadiness {
+  bytes source_id = 1;
+  uint64 fact_revision = 2;
+  uint64 config_generation = 3;
+  uint64 credential_generation = 4;
+  repeated Property connection = 5;
+  string state = 6;
+  string cleanup_state = 7;
+  bytes evidence_set_sha256 = 8;
+  Clock clock = 9;
+  repeated FactDependency dependencies = 10; // Exact active evidence set at clock; later facts are not erased.
+  bytes config_identity = 11;
+  bytes credential_identity = 12;
+}
+message CapabilityEvidence {
+  bytes source_id = 1;
+  uint64 fact_revision = 2;
+  uint64 config_generation = 3;
+  uint64 credential_generation = 4;
+  string feature = 5;
+  string operation = 6;
+  string state = 7;
+  string evidence_level = 8;
+  string form = 9;
+  string safe_reason = 10;
+  Clock clock = 11;
+  bytes limits_json = 12;
+  sint64 verified_at_us = 13;
+  string probe_version = 14;
+  bytes config_identity = 15;
+  bytes credential_identity = 16;
+}
+message BindingState {
+  bytes binding_id = 1;
+  bytes bucket_id = 2;
+  bytes source_id = 3;
+  uint64 fact_revision = 4;
+  string applied_state = 5;
+  uint64 mode_epoch = 6;
+  Clock clock = 7;
+  bytes native_policy_state_json = 8; // Whitelisted desired/applied/readback facts; no worker lease.
+}
+message CatalogReady {
+  bytes bucket_id = 1;
+  uint64 fact_revision = 2;
+  bool inventory_complete = 3;
+  bytes binding_set_sha256 = 4;
+  Clock clock = 5;
+  uint32 contract_version = 6;
+}
+message FactDependency {
+  string kind = 1;
+  string identity = 2;
+  uint64 revision = 3;
+  bytes producer_site_id = 4; // V2 exact origin. Empty retains stored-v1 sender semantics.
+}
+message HeadProjection {
+  bytes bucket_id = 1;
+  bytes object_key = 2;
+  uint64 fact_revision = 3;
+  bytes head_revision_id = 4;
+  string state = 5;
+  repeated FactDependency dependencies = 6;
+  Clock clock = 7;
+  bytes selection_revision_id = 8;
+  repeated bytes causal_frontier = 9;
+  uint32 contract_version = 10;
+}
+message VersionProjection {
+  bytes revision_id = 1;
+  uint64 fact_revision = 2;
+  string wire_version_id = 3;
+  bool removed = 4;
+  sint64 removed_at_us = 5;
+  bool has_history_order = 6;
+  sint64 history_order = 7;
+  Clock clock = 8;
+  uint32 contract_version = 9;
+}
+message NativeAlias {
+  bytes materialization_id = 1;
+  bytes revision_id = 2;
+  bytes source_id = 3;
+  uint64 fact_revision = 4;
+  string native_version_id = 5;
+  string native_etag = 6;
+  string state = 7;
+  sint64 recorded_at_us = 8;
+  Clock clock = 9;
+}
+
+message CapabilityRequirement {
+  bytes bucket_id = 1;
+  string capability = 2;
+  string operation = 3;
+  repeated string required_evidence = 4;
+  string reason = 5; // first_use | policy | data | history
+  bytes evidence_revision_id = 6; // empty when first use has no object revision
+  Clock first_seen_clock = 7;
+}
+
+message SnapshotRequest {
+  bytes recovery_operation_id = 1;
+  bytes recipient_site_id = 2;
+  bytes grant_id = 3;
+  bytes snapshot_id = 4;
+}
+message SnapshotManifest {
+  bytes snapshot_id = 1;
+  bytes source_site_id = 2;
+  bytes installation_id = 3;
+  bytes journal_epoch = 4;
+  uint64 barrier_sequence = 5;
+  uint32 schema_version = 6;
+  uint32 total_chunks = 7;
+  bytes final_chunk_chain_sha256 = 8;
+  bytes manifest_sha256 = 9;
+  repeated string required_key_ids = 10;
+  uint32 format_version = 11;
+  uint32 min_reader_version = 12;
+  repeated SnapshotOriginCoverage origin_coverage = 13;
+  uint64 record_count = 14;
+  uint64 metadata_bytes = 15;
+  bytes record_index_sha256 = 16;
+  int64 exported_at_us = 17;
+  uint64 source_generation = 18;
+  Clock hlc_watermark = 19;
+  // Authenticated selection from the same MVCC view; older manifests verify all.
+  bool selective_cipher_keys = 20;
+}
+message SnapshotReadRequest {
+  bytes recovery_operation_id = 1;
+  bytes snapshot_id = 2;
+  uint32 first_chunk = 3;
+  uint32 max_chunks = 4; // Window <= 8, each RPC retains the normal deadline.
+  bytes grant_id = 5;
+}
+message RecoveryControlRequest {
+  bytes installation_id = 1;
+  bytes sender_site_id = 2;
+  bytes recovery_operation_id = 3;
+  bytes grant_id = 4;
+  bytes snapshot_id = 5;
+  uint64 decision_generation = 6;
+  uint64 recipient_generation = 7;
+  bytes manifest_sha256 = 8;
+  bool s3_reconciled = 9;
+  bool complete = 10;
+  bool request_snapshot = 11;
+  EventBatch recovery_batch = 12;
+  bytes recipient_journal_epoch = 13;
+  bool request_journal = 14;
+  bytes known_journal_epoch = 15;
+  uint64 journal_after_sequence = 16;
+  uint64 recipient_published_through = 17;
+}
+message RecoveryControlResponse {
+  bool checkpoint_durable = 1;
+  bool completed = 2;
+  bytes grant_id = 3;
+  bytes snapshot_id = 4;
+  string phase = 5;
+  string code = 6;
+  BatchResult batch_result = 7;
+  bytes journal_epoch = 8;
+  uint64 published_through = 9;
+  uint64 oldest_retained_sequence = 10;
+  uint64 recipient_received_through = 11;
+  uint64 recipient_applied_through = 12;
+}
+message SnapshotChunk {
+  bytes snapshot_id = 1;
+  uint32 chunk_number = 2;
+  repeated bytes record_payloads = 3; // Неизменные сериализации EventPayload.
+  bytes sha256 = 4;
+  bytes previous_chain_sha256 = 5;
+  repeated bytes header_payloads = 6;
+  bytes chain_sha256 = 7;
+  uint32 format_version = 8;
+}
+
+// Snapshot payloads are typed by the header. Event payload bytes are preserved;
+// local native obligations are inert and never grant a physical S3 replay.
+enum SnapshotRecordType {
+  SNAPSHOT_RECORD_UNSPECIFIED = 0;
+  SNAPSHOT_EVENT_FACT = 1;
+  SNAPSHOT_SITE_FACT = 2;
+  SNAPSHOT_CONTROL_STATE = 3;
+  SNAPSHOT_MANAGEMENT_FRONTIER = 4;
+  SNAPSHOT_NATIVE_OPERATION = 5;
+  SNAPSHOT_NATIVE_ATTEMPT = 6;
+  SNAPSHOT_NATIVE_RECEIPT = 7;
+  SNAPSHOT_MULTIPART_WRITE = 8;
+  SNAPSHOT_MULTIPART_NATIVE = 9;
+  SNAPSHOT_NATIVE_POLICY = 10;
+  SNAPSHOT_PROBE_OBLIGATION = 11;
+  SNAPSHOT_PRIMARY_HISTORY = 12;
+  // Current exporter reference, bounded single-fragment JSON metadata.
+  // These records never transfer live observer leases or native permissions.
+  SNAPSHOT_OBSERVATION_CHECKPOINT = 13;
+  SNAPSHOT_OBSERVED_OBJECT = 14;
+  // Inert local native evidence. Import never grants native dispatch or ownership.
+  SNAPSHOT_AUXILIARY_NATIVE_INTENT = 15;
+  SNAPSHOT_AUXILIARY_NATIVE_RECEIPT = 16;
+}
+message SnapshotRecordHeader {
+  SnapshotRecordType record_type = 1;
+  bytes identity = 2;
+  bytes producer_site_id = 3;
+  bytes journal_epoch = 4;
+  uint64 sequence = 5;
+  bool sequence_known = 6;
+  uint32 wire_schema = 7;
+  uint32 min_reader = 8;
+  bytes payload_sha256 = 9;
+  uint32 fragment = 10;
+  uint32 fragments = 11;
+  bytes whole_payload_sha256 = 12;
+  uint64 whole_payload_bytes = 13;
+  bool source_applied = 14;
+  string application_state = 15;
+  string pending_reason = 16;
+  bool cipher_required = 17;
+}
+message SnapshotOriginCoverage {
+  bytes producer_site_id = 1;
+  bytes journal_epoch = 2;
+  uint64 published_through = 3;
+  uint64 received_through = 4;
+  uint64 applied_through = 5;
+  uint64 snapshot_covered_through = 6;
+  uint64 snapshot_applied_through = 7;
+  uint64 segment_received_through = 8;
+  uint64 segment_applied_through = 9;
+}
+message SnapshotSiteFact {
+  bytes site_id = 1;
+  string name = 2;
+  string peer_address = 3;
+  bool deleted = 4;
+  uint64 desired_revision = 5;
+}
+message SnapshotControlState {
+  bytes producer_site_id = 1;
+  bytes action_id = 2;
+  uint64 ordinal = 3;
+  ControlContext context = 4;
+  Clock event_clock = 5;
+  string state = 6;
+  string reason = 7;
+}
+message SnapshotManagementFrontier {
+  bytes producer_site_id = 1;
+  uint64 ordinal = 2;
+}

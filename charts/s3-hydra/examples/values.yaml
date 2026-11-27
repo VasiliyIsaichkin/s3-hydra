@@ -1,0 +1,47 @@
+# Демонстрационные идентификаторы. Для новой установки сгенерируйте свои UUID.
+identity:
+  installationId: "a51dcbf8-4cfb-4b02-b39e-256825c3846a"
+  siteId: "4a10df2b-f02f-4560-99a0-712573328f23"
+management:
+  publicOrigin: https://admin.hydra.example.invalid
+frontend:
+  virtualHostDomains:
+    - s3.hydra.example.invalid
+
+# Внешний провайдер секретов создаёт эти ссылки заранее.
+runtime:
+  env:
+    - name: HYDRA_DATABASE_DSN
+      valueFrom:
+        secretKeyRef:
+          name: hydra-runtime
+          key: database-dsn
+    - name: HYDRA_MASTER_KEYRING
+      valueFrom:
+        secretKeyRef:
+          name: hydra-runtime
+          key: master-keyring
+migration:
+  env:
+    - name: HYDRA_MIGRATION_DSN
+      valueFrom:
+        secretKeyRef:
+          name: hydra-migration
+          key: database-dsn
+
+# Например, PostgreSQL Service выбирает Pod с таким label в namespace релиза.
+networkPolicy:
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgresql
+      ports:
+        - port: 5432
+  jobsEgress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgresql
+      ports:
+        - port: 5432

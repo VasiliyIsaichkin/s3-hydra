@@ -1,0 +1,86 @@
+/* Hallmark · shape: app screen · theme: Cobalt (deal 1/3) · genre: modern-minimal · modes: light+dark · signature: Требует внимания */
+/* Hallmark · pre-emit critique: Cool surfaces frame incident details and reserve cobalt for selection and focus. */
+@font-face {
+	font-family: 'IBM Plex Sans';
+	font-style: normal;
+	font-weight: 100 700;
+	font-display: swap;
+	src: url('@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-cyrillic-wght-normal.woff2') format('woff2');
+	unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+	font-family: 'IBM Plex Sans';
+	font-style: normal;
+	font-weight: 100 700;
+	font-display: swap;
+	src: url('@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2') format('woff2');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193,
+		U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+	color-scheme: light;
+	--font-body: 'IBM Plex Sans', sans-serif;
+	--font-code: 'Cascadia Mono', Consolas, monospace;
+	--canvas: #f3f6fa;
+	--surface: #fcfdff;
+	--surface-2: #edf2f9;
+	--surface-3: #e2eaf5;
+	--line: #d3ddeb;
+	--line-control: #8b9ab0;
+	--text: #172237;
+	--text-2: #304260;
+	--muted: #526680;
+	--accent: #2856c5;
+	--accent-hover: #1d429e;
+	--accent-ink: #fcfdff;
+	--accent-soft: #e4edff;
+	--focus: #2856c5;
+	--green: #196348;
+	--green-wash: #e3f4eb;
+	--amber: #7c4c13;
+	--amber-wash: #fbedd2;
+	--red: #9b3039;
+	--red-wash: #fae8e9;
+	--elevation: 0 10px 27px #283e6421;
+	--backdrop: #121d39a6;
+	--radius: 9px;
+	--control-radius: 6px;
+	--size-small: 0.8125rem;
+	--size-base: 0.9375rem;
+	--size-lead: 1.125rem;
+	--size-section: 1.3125rem;
+	--size-title: 1.875rem;
+	--body-weight: 400;
+	--dur-micro: 110ms;
+	--dur-short: 160ms;
+}
+
+:root[data-mode='dark'] {
+	color-scheme: dark;
+	--canvas: #121925;
+	--surface: #1a2434;
+	--surface-2: #202c3e;
+	--surface-3: #293851;
+	--line: #35455e;
+	--line-control: #657897;
+	--text: #eaf0fa;
+	--text-2: #c5d1e4;
+	--muted: #a3b4cf;
+	--accent: #91b6ff;
+	--accent-hover: #b3cdff;
+	--accent-ink: #122849;
+	--accent-soft: #243856;
+	--focus: #91b6ff;
+	--green: #9ae5c2;
+	--green-wash: #203c35;
+	--amber: #ffd18c;
+	--amber-wash: #463624;
+	--red: #ffadba;
+	--red-wash: #4a2a38;
+	--elevation: 0 10px 27px #060a12a3;
+	--backdrop: #060a12b5;
+	--body-weight: 375;
+}

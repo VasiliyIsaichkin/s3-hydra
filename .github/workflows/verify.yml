@@ -1,0 +1,32 @@
+name: Verify
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v3.14.1
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: npm ci --prefix tools/compat --ignore-scripts
+      - run: bun run release:check && bun test tools/release/version.test.ts
+      - run: bun run check:types && bun run check:compat && bun run check:ui && bun run test:ui && bun run check:generated && bun run check:contracts
+      - run: helm lint charts/s3-hydra --strict -f charts/s3-hydra/examples/values.yaml
+      - run: cargo fmt --all -- --check && cargo test --locked --test s00_contracts
+        env:
+          CARGO_BUILD_JOBS: 2

@@ -1,0 +1,161 @@
+identity:
+  installationId: ""
+  siteId: ""
+
+image:
+  repository: ghcr.io/vasiliyisaichkin/s3-hydra
+  # Пустой tag берётся из appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 2
+
+runtime:
+  enabled: true
+  serviceAccountName: default
+  automountServiceAccountToken: false
+  podAnnotations: {}
+  env: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+migration:
+  enabled: true
+  hook: helm
+  activeDeadlineSeconds: 300
+  backoffLimit: 2
+  serviceAccountName: default
+  automountServiceAccountToken: false
+  podAnnotations: {}
+  env: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+bootstrapAdmin:
+  enabled: false
+  activeDeadlineSeconds: 300
+  backoffLimit: 2
+  serviceAccountName: default
+  automountServiceAccountToken: false
+  podAnnotations: {}
+  env: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+ports:
+  s3: 9000
+  management: 9001
+  peer: 9002
+  operations: 9090
+
+database:
+  ca:
+    configMapName: ""
+    secretName: ""
+    key: ca.crt
+  pool:
+    foreground: 16
+    background: 8
+    management: 4
+  recoveryEpoch: 0
+  historyLost: false
+
+management:
+  publicOrigin: ""
+  maxRequestBodyBytes: 262144
+  events: {}
+
+frontend:
+  region: us-east-1
+  virtualHostDomains: []
+  maxSignedChunkBytes: 8388608
+
+peer:
+  enabled: false
+  initialPrimarySiteId: ""
+  tlsSecretName: ""
+  sites: []
+  settings: {}
+
+replication:
+  rejoin:
+    manualReviewAfter: 14d
+  defaultPartitionBackground: defer
+
+limits:
+  bodyMemoryBytes: 268435456
+  maxClientRequests: 128
+  chunkBytes: 262144
+  sourceQueueChunks: 4
+  smallObjectThresholdBytes: 1048576
+  repairConcurrency: 8
+
+sources:
+  tlsTrustProfiles: []
+observation: {}
+connections: {}
+recovery: {}
+
+# Kubernetes оставляет дополнительное время между окончанием drain и SIGKILL.
+shutdown:
+  gracePeriodSeconds: 30
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 768Mi
+jobResources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector:
+  kubernetes.io/os: linux
+  kubernetes.io/arch: amd64
+tolerations: []
+affinity: {}
+spread:
+  enabled: true
+  topologyKey: kubernetes.io/hostname
+  whenUnsatisfiable: ScheduleAnyway
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  dnsPeers:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+  ingress:
+    s3:
+      - podSelector: {}
+    management:
+      - podSelector: {}
+    operations:
+      - podSelector: {}
+    peer: []
+  # Явные назначения из NetworkPolicyEgressRule. Для Jobs достаточно БД
+  # и сервисов доставки окружения, если используется injector.
+  egress: []
+  jobsEgress: []
+
+ingress:
+  s3:
+    enabled: false
+    className: ""
+    host: ""
+    tlsSecretName: ""
+    annotations: {}
+  management:
+    enabled: false
+    className: ""
+    host: ""
+    tlsSecretName: ""
+    annotations: {}

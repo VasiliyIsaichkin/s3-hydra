@@ -1,0 +1,70 @@
+{{- if .Values.runtime.enabled }}
+{{- $name := include "s3-hydra.fullname" . }}
+{{- $workload := dict "root" . "workload" .Values.runtime "configName" $name "command" "serve" }}
+{{- $configChecksum := include "s3-hydra.jsonConfig" (dict "root" . "runtime" true) | sha256sum }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "s3-hydra.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels: {{ include "s3-hydra.runtimeSelector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "s3-hydra.labels" . | nindent 8 }}
+        app.kubernetes.io/component: runtime
+      annotations:
+        {{- $annotations := mergeOverwrite (deepCopy .Values.runtime.podAnnotations) (dict "checksum/config" $configChecksum) }}
+        {{- toYaml $annotations | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: {{ add .Values.shutdown.gracePeriodSeconds 10 }}
+      {{- with .Values.affinity }}
+      affinity: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.spread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: {{ .Values.spread.topologyKey | quote }}
+          whenUnsatisfiable: {{ .Values.spread.whenUnsatisfiable }}
+          labelSelector:
+            matchLabels: {{ include "s3-hydra.runtimeSelector" . | nindent 14 }}
+      {{- end }}
+      {{- include "s3-hydra.podSpec" $workload | nindent 6 }}
+      containers:
+        - {{ include "s3-hydra.container" $workload | nindent 10 | trim }}
+          ports:
+            {{- range $port, $number := .Values.ports }}
+              {{- if or (ne $port "peer") $.Values.peer.enabled }}
+            - name: {{ $port }}
+              containerPort: {{ $number }}
+              {{- end }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: operations
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: operations
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: operations
+            periodSeconds: 3
+            failureThreshold: 1
+          resources: {{ toYaml .Values.resources | nindent 12 }}
+{{- end }}

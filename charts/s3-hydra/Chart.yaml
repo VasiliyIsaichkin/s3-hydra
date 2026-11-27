@@ -1,0 +1,11 @@
+apiVersion: v2
+name: s3-hydra
+description: S3 gateway with external PostgreSQL
+type: application
+version: 0.1.0
+appVersion: "v0.1.0"
+kubeVersion: ">=1.23.0-0"
+sources:
+  - https://github.com/VasiliyIsaichkin/s3-hydra
+annotations:
+  org.opencontainers.image.source: https://github.com/VasiliyIsaichkin/s3-hydra
